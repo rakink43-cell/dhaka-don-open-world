@@ -620,7 +620,8 @@ function updateWorldLighting(dt: number) {
   skyLight.intensity = 1.05 + daylight * 1.25;
   skyLight.color.copy(worldDayHemisphere).lerp(worldNightHemisphere, night * 0.52);
   skyLight.groundColor.copy(worldDayGround).lerp(worldNightGround, night * 0.58);
-  moonLight.intensity = 0.72 + night * 0.42;
+  moonGroup.visible = night > 0.22;
+  moonLight.intensity = 0.08 + night * 1.05;
   sun.intensity = 0.28 + daylight * 2.92;
   worldSunColor.set('#fff0d5').lerp(worldSunsetColor, sunset * 0.82).lerp(worldMoonlightColor, night * 0.62);
   sun.color.copy(worldSunColor);
