@@ -289,10 +289,10 @@ function makePedestrian(axis: 'z' | 'x', fixed: number, progress: number, index:
 for (let i = 0; i < 12; i++) makePedestrian('z', i % 2 ? 10.6 : -10.6, -92 + i * 16.5, i);
 for (let i = 0; i < 8; i++) makePedestrian('x', i % 2 ? 10.6 : -10.6, -78 + i * 22, i + 12);
 // A few NPCs use the marked zebra crossings when their crossing signal is safe.
-makePedestrian('x', 13.6, -6.8, 24, true);
-makePedestrian('x', 13.6, 6.8, 25, true);
-makePedestrian('z', -13.6, -6.8, 26, true);
-makePedestrian('z', -13.6, 6.8, 27, true);
+makePedestrian('x', 13.6, -10.2, 24, true);
+makePedestrian('x', 13.6, 10.2, 25, true);
+makePedestrian('z', -13.6, -10.2, 26, true);
+makePedestrian('z', -13.6, 10.2, 27, true);
 
 // On-foot player avatar: toggle E to leave/enter the car.
 const player = new THREE.Group();
@@ -554,8 +554,10 @@ function animate() {
       // Slow down for another pedestrian and pause near the player, car, or traffic.
       if (!samePathAhead && !nearPlayerOrCar && !crossingBlocked) person.progress += person.speed * dt;
       if (person.crossing) {
-        if (person.progress > 7.2) person.progress = -7.2;
-        if (person.progress < -7.2) person.progress = 7.2;
+        // Walk from one sidewalk edge to the other, then reverse direction
+        // only after reaching the far curb rather than looping in the roadway.
+        if (person.progress >= 10.6) { person.progress = 10.6; person.speed = -Math.abs(person.speed); }
+        if (person.progress <= -10.6) { person.progress = -10.6; person.speed = Math.abs(person.speed); }
       } else if (person.progress > 102) person.progress = -102;
       if (person.axis === 'z') person.mesh.position.set(person.fixed, 0.12, person.progress);
       else person.mesh.position.set(person.progress, 0.12, person.fixed);
