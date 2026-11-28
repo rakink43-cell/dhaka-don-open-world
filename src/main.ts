@@ -19,7 +19,7 @@ const cpuCores = navigator.hardwareConcurrency || 4;
 const qualityTier: 'low' | 'balanced' | 'high' = deviceMemoryGB <= 4 || cpuCores <= 4 ? 'low' : deviceMemoryGB <= 8 || cpuCores <= 8 ? 'balanced' : 'high';
 const basePixelRatio = qualityTier === 'low' ? (isMobileDevice ? 0.48 : 0.58) : qualityTier === 'balanced' ? (isMobileDevice ? 0.58 : 0.7) : (isMobileDevice ? 0.68 : 0.82);
 const targetFps = qualityTier === 'low' ? 30 : qualityTier === 'balanced' ? 40 : 50;
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power', stencil: false, depth: true, precision: qualityTier === 'low' ? 'mediump' : 'highp' });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: qualityTier === 'low' ? 'low-power' : 'high-performance', stencil: false, depth: true, precision: qualityTier === 'low' ? 'mediump' : 'highp' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, basePixelRatio));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
@@ -1120,6 +1120,9 @@ const worldDayHemisphere = new THREE.Color('#e4f5ff');
 const worldDayGround = new THREE.Color('#4d4638');
 let worldMinutes = 8 * 60;
 let worldEventTimer = 0;
+let lightingUpdateAccumulator = 0;
+let lastVerticalSignalState = -1;
+let lastHorizontalSignalState = -1;
 const smoothStep = (a: number, b: number, value: number) => {
   const t = THREE.MathUtils.clamp((value - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
@@ -1209,7 +1212,11 @@ function animate(timestamp = 0) {
   }
   const dt = Math.min(clock.getDelta(), 0.04);
   lastFrameTimestamp = timestamp;
-  updateWorldLighting(dt);
+  lightingUpdateAccumulator += dt;
+  if (lightingUpdateAccumulator >= 0.1) {
+    updateWorldLighting(lightingUpdateAccumulator);
+    lightingUpdateAccumulator = 0;
+  }
   if (started) {
     if (missionActive && !missionComplete) {
       checkpointRing.rotation.z += dt * 0.45;
@@ -1347,9 +1354,13 @@ function animate(timestamp = 0) {
     const signalPhase = clock.elapsedTime % 24;
     const verticalState = signalPhase < 10 ? 2 : signalPhase < 12 ? 1 : 0;
     const horizontalState = signalPhase < 12 ? 0 : signalPhase < 22 ? 2 : 1;
-    for (const head of signalHeads) {
-      setSignal(head.vertical, verticalState);
-      setSignal(head.horizontal, horizontalState);
+    if (verticalState !== lastVerticalSignalState || horizontalState !== lastHorizontalSignalState) {
+      for (const head of signalHeads) {
+        if (verticalState !== lastVerticalSignalState) setSignal(head.vertical, verticalState);
+        if (horizontalState !== lastHorizontalSignalState) setSignal(head.horizontal, horizontalState);
+      }
+      lastVerticalSignalState = verticalState;
+      lastHorizontalSignalState = horizontalState;
     }
     // Ambient traffic creeps along the local roads, then loops within the compact map.
     for (const actor of traffic) {
