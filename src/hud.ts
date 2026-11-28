@@ -53,10 +53,16 @@ const gearLabel = vehiclePanel.querySelector<HTMLElement>('#dd-gear')!;
 const engineLabel = vehiclePanel.querySelector<HTMLElement>('#dd-engine')!;
 const missionText = missionToast.querySelector<HTMLElement>('#dd-mission-text')!;
 
-let gameMinutes = 8 * 60;
-let lastTick = performance.now();
+let gameHours = 8;
+let gameMinute = 0;
 let lastVehicleMode = '';
 let toastTimer = 0;
+
+window.addEventListener('dd:world-time', (event) => {
+  const detail = (event as CustomEvent<{ hours?: number; minutes?: number }>).detail;
+  gameHours = Math.max(0, Math.min(23, Number(detail?.hours) || 0));
+  gameMinute = Math.max(0, Math.min(59, Number(detail?.minutes) || 0));
+});
 
 function notifyObjective(message: string, heading = 'OBJECTIVE UPDATE') {
   missionToast.querySelector('small')!.textContent = heading;
@@ -84,13 +90,9 @@ window.addEventListener('dd:mission-complete', (event) => {
   notifyObjective(`${detail?.title ?? 'Checkpoint reached'} · ${formatMoney(reward)} added to wallet`, 'MISSION COMPLETE');
 });
 
-function updateHud(now: number) {
-  const elapsed = Math.min((now - lastTick) / 1000, 0.25);
-  lastTick = now;
-  // One in-game minute passes per real second: a full 24-hour day lasts 24 minutes.
-  gameMinutes = (gameMinutes + elapsed) % 1440;
-  const hours = Math.floor(gameMinutes / 60);
-  const minutes = Math.floor(gameMinutes % 60);
+function updateHud() {
+  const hours = gameHours;
+  const minutes = gameMinute;
   const isNight = hours < 6 || hours >= 19;
   timeLabel.textContent = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
   periodLabel.textContent = `${isNight ? 'NIGHT' : hours < 12 ? 'DAY' : 'EVENING'} · DHANMONDI`;
