@@ -42,3 +42,136 @@ body{touch-action:none}
 }
 .mobile-controls button:disabled { opacity: .42; filter: grayscale(.65); }
 .mobile-controls button { -webkit-user-select: none; user-select: none; }
+
+
+/* Dual-stick mobile layout: left thumb moves, right thumb orbits the camera. */
+@media (max-width: 700px) {
+  .mobile-controls {
+    display: block;
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 62%;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .move-control {
+    position: absolute;
+    left: max(18px, env(safe-area-inset-left));
+    bottom: max(24px, env(safe-area-inset-bottom));
+    width: 142px;
+    height: 142px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .control-caption {
+    position: absolute;
+    left: 50%;
+    top: -19px;
+    transform: translateX(-50%);
+    color: #ffffffb8;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-shadow: 0 1px 5px #000;
+  }
+  .joystick {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #15232c48;
+    border: 1px solid #ffffff38;
+    backdrop-filter: blur(3px);
+    touch-action: none;
+    pointer-events: auto;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .joystick-ring {
+    position: absolute;
+    width: 76%;
+    height: 76%;
+    border: 1px dashed #ffffff50;
+    border-radius: 50%;
+  }
+  .joystick-thumb {
+    position: absolute;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #f0c96d, #bd8730);
+    border: 2px solid #fff4d2;
+    box-shadow: 0 4px 18px #0008, inset 0 1px 5px #fff8;
+    pointer-events: none;
+    will-change: transform;
+  }
+  .camera-touch-zone {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 49%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding-bottom: 110px;
+    color: #ffffff65;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    z-index: 1;
+  }
+  .camera-touch-zone span {
+    border: 1px solid #ffffff20;
+    border-radius: 99px;
+    background: #10182030;
+    padding: 7px 10px;
+    opacity: .65;
+  }
+  .mobile-actions {
+    position: absolute;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(24px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    align-items: center;
+    pointer-events: auto;
+    z-index: 4;
+  }
+  .mobile-actions .action-button {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: 1px solid #ffffff65;
+    background: #14212ddd;
+    color: #f1ca70;
+    font-size: 9px;
+    font-weight: 800;
+    touch-action: none;
+    box-shadow: 0 4px 16px #0006;
+  }
+  .mobile-actions .exit-button {
+    border-color: #e6b34b;
+    background: #26313beF;
+    color: #ffe09a;
+  }
+  .mobile-actions button:active {
+    background: #e6b34b;
+    color: #14212d;
+  }
+  .hud-bottom { z-index: 6; }
+  .build-tag { z-index: 6; }
+  .hud-top { z-index: 7; pointer-events: none; }
+  .intro-card { z-index: 10; }
+}
+@media (max-width: 390px) {
+  .move-control { width: 124px; height: 124px; }
+  .joystick-thumb { width: 48px; height: 48px; }
+  .mobile-actions .action-button { width: 52px; height: 52px; }
+}
