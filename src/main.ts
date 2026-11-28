@@ -416,7 +416,9 @@ function animate() {
       let collided = false;
       const canDriveTo = (x: number, z: number) => {
         if (Math.abs(x) > 105 || Math.abs(z) > 105 || hitsBuilding(x, z, 1.35)) return false;
-        return !traffic.some(actor => Math.hypot(x - actor.x, z - actor.z) < actor.radius + 1.25);
+        if (traffic.some(actor => Math.hypot(x - actor.x, z - actor.z) < actor.radius + 1.25)) return false;
+        // Keep vehicles from passing through pedestrians on the footpath edge.
+        return !pedestrians.some(person => Math.hypot(x - person.mesh.position.x, z - person.mesh.position.z) < 1.65);
       };
       for (let step = 0; step < steps; step++) {
         const candidateX = car.position.x + stepX;
@@ -472,6 +474,8 @@ function animate() {
       const activeX = onFoot ? player.position.x : car.position.x;
       const activeZ = onFoot ? player.position.z : car.position.z;
       if (Math.hypot(nx - activeX, nz - activeZ) < actor.radius + (onFoot ? 1.1 : 2.4)) trafficBlocked = true;
+      // Ambient traffic yields to pedestrians crossing or walking close to the road.
+      if (pedestrians.some(person => Math.hypot(nx - person.mesh.position.x, nz - person.mesh.position.z) < actor.radius + 0.85)) trafficBlocked = true;
       if (!trafficBlocked) { actor.x = nx; actor.z = nz; }
       actor.mesh.position.set(actor.x, 0.1, actor.z);
     }
