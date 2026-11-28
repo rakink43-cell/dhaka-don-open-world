@@ -13,11 +13,11 @@ scene.fog = new THREE.Fog('#9bbcc9', 90, 310);
 const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 500);
 camera.position.set(0, 6, 12);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+const isMobileDevice = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance', stencil: false, depth: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileDevice ? 0.85 : 1.15));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = false;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -27,7 +27,7 @@ const skyLight = new THREE.HemisphereLight(0xe4f5ff, 0x4d4638, 2.1);
 scene.add(skyLight);
 const sun = new THREE.DirectionalLight(0xfff0d5, 3.2);
 sun.position.set(-35, 70, 25);
-sun.castShadow = true;
+sun.castShadow = false;
 sun.shadow.mapSize.set(1024, 1024);
 scene.add(sun);
 
@@ -894,8 +894,19 @@ joystick?.addEventListener('pointermove', event => {
 joystick?.addEventListener('pointerup', event => { if (event.pointerId === joystickPointer) resetJoystick(); });
 joystick?.addEventListener('pointercancel', event => { if (event.pointerId === joystickPointer) resetJoystick(); });
 joystick?.addEventListener('lostpointercapture', event => { if (event.pointerId === joystickPointer) resetJoystick(); });
+// Desktop: click the game view to capture the mouse, then move freely to orbit.
+renderer.domElement.addEventListener('click', () => {
+  if (started && !isMobileDevice && document.pointerLockElement !== renderer.domElement) {
+    void renderer.domElement.requestPointerLock();
+  }
+});
+document.addEventListener('mousemove', event => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  cameraOrbit -= event.movementX * 0.0026;
+  cameraPitch = THREE.MathUtils.clamp(cameraPitch + event.movementY * 0.0018, -0.12, 0.62);
+});
 cameraTouchZone?.addEventListener('pointerdown', event => {
-  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  if (event.pointerType === 'mouse') return;
   event.preventDefault(); cameraPointer = event.pointerId; cameraLastX = event.clientX; cameraLastY = event.clientY;
   cameraTouchZone.setPointerCapture(event.pointerId);
 });
@@ -928,7 +939,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach(button => {
   button.addEventListener('lostpointercapture', up);
 });
 
-startButton.addEventListener('click', () => { started = true; introCard.classList.add('hidden'); });
+startButton.addEventListener('click', () => { started = true; introCard.classList.add('hidden'); if (!isMobileDevice) void renderer.domElement.requestPointerLock(); });
 
 // First playable city mission: reach the marked Dhanmondi road checkpoint.
 const missionTarget = new THREE.Vector3(42, 0.18, 0);
@@ -1394,6 +1405,6 @@ animate();
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileDevice ? 0.85 : 1.15));
   renderer.setSize(innerWidth, innerHeight);
 });
