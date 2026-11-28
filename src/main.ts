@@ -404,7 +404,7 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
   if (started) {
-    const forwardAxis = Math.max(moveInputY, keys.has('KeyW') || keys.has('w') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('s') || keys.has('ArrowDown') ? 1 : 0);
+    const forwardAxis = THREE.MathUtils.clamp(moveInputY + (keys.has('KeyW') || keys.has('w') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('s') || keys.has('ArrowDown') ? 1 : 0), -1, 1);
     const steerAxis = moveInputX + ((keys.has('KeyA') || keys.has('a') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('d') || keys.has('ArrowRight') ? 1 : 0));
     const forward = forwardAxis > 0.12;
     const reverse = forwardAxis < -0.12;
