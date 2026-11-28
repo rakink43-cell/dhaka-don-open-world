@@ -255,7 +255,7 @@ function setSignal(bulbs: THREE.Mesh[], active: number) {
 }
 
 // Low-poly Dhaka pedestrians on the footpaths (kept outside the vehicle lanes).
-type Pedestrian = { mesh: THREE.Group; limbs: THREE.Group[]; axis: 'z' | 'x'; fixed: number; progress: number; speed: number; phase: number; crossing: boolean; curbPause: number; curbHold: boolean };
+type Pedestrian = { mesh: THREE.Group; limbs: THREE.Group[]; axis: 'z' | 'x'; fixed: number; progress: number; speed: number; phase: number; crossing: boolean; curbPause: number; curbHold: boolean; motionFactor: number };
 const pedestrians: Pedestrian[] = [];
 const shirtColors = ['#d94f42', '#e0b23d', '#327b9b', '#6d8b4d', '#a65c91', '#e8e1ce', '#df7b35'];
 const trouserColors = ['#263c4b', '#3e4548', '#55473b', '#29302f'];
@@ -284,7 +284,7 @@ function makePedestrian(axis: 'z' | 'x', fixed: number, progress: number, index:
   person.position.set(axis === 'z' ? fixed : progress, 0.12, axis === 'z' ? progress : fixed);
   person.rotation.y = axis === 'z' ? 0 : Math.PI / 2;
   scene.add(person);
-  pedestrians.push({ mesh: person, limbs, axis, fixed, progress, speed: crossing ? 1.05 * (index % 2 ? -1 : 1) : 0.65 + (index % 4) * 0.13, phase: index * 0.8, crossing, curbPause: 0, curbHold: false });
+  pedestrians.push({ mesh: person, limbs, axis, fixed, progress, speed: crossing ? 1.05 * (index % 2 ? -1 : 1) : 0.65 + (index % 4) * 0.13, phase: index * 0.8, crossing, curbPause: 0, curbHold: false, motionFactor: 1 });
 }
 for (let i = 0; i < 12; i++) makePedestrian('z', i % 2 ? 10.6 : -10.6, -92 + i * 16.5, i);
 for (let i = 0; i < 8; i++) makePedestrian('x', i % 2 ? 10.6 : -10.6, -78 + i * 22, i + 12);
@@ -576,8 +576,10 @@ function animate() {
         person.curbPause = Math.max(0, person.curbPause - dt);
       }
       const curbWaiting = person.crossing && person.curbHold;
-      // Slow down for another pedestrian and pause near the player, car, or traffic.
-      if (!nearPlayerOrCar && !crossingBlocked && !curbWaiting) person.progress += person.speed * dt * crowdFactor;
+      // Ease into and out of stops so pedestrians do not snap between walking and standing.
+      const desiredMotion = nearPlayerOrCar || crossingBlocked || curbWaiting ? 0 : crowdFactor;
+      person.motionFactor = THREE.MathUtils.damp(person.motionFactor, desiredMotion, desiredMotion < person.motionFactor ? 9 : 3.5, dt);
+      if (person.motionFactor > 0.015) person.progress += person.speed * dt * person.motionFactor;
       if (person.crossing) {
         // Reverse only after the pause has elapsed AND the crossing is clear.
         // curbHold prevents the pause timer from restarting while waiting.
@@ -606,7 +608,7 @@ function animate() {
           : (person.speed >= 0 ? Math.PI / 2 : -Math.PI / 2);
         person.mesh.rotation.y = facing;
       }
-      const gait = (!samePathAhead && !nearPlayerOrCar && !crossingBlocked && !curbWaiting) ? Math.sin(walkTime * 5 + person.phase) * 0.38 : 0;
+      const gait = Math.sin(walkTime * 5 + person.phase) * 0.38 * person.motionFactor;
       person.limbs[0].rotation.x = gait;
       person.limbs[1].rotation.x = -gait;
       person.limbs[2].rotation.x = -gait;
