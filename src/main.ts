@@ -405,6 +405,37 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach(button => {
 
 startButton.addEventListener('click', () => { started = true; introCard.classList.add('hidden'); });
 
+// First playable city mission: reach the marked Dhanmondi road checkpoint.
+const missionTarget = new THREE.Vector3(42, 0.18, 0);
+let missionActive = false;
+let missionComplete = false;
+const checkpoint = new THREE.Group();
+const checkpointRing = new THREE.Mesh(
+  new THREE.TorusGeometry(3.2, 0.22, 10, 40),
+  new THREE.MeshStandardMaterial({ color: '#f0c34e', emissive: '#e6a92f', emissiveIntensity: 1.25, roughness: 0.35 })
+);
+checkpointRing.rotation.x = -Math.PI / 2;
+checkpointRing.position.y = 0.25;
+checkpoint.add(checkpointRing);
+const checkpointBeam = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.08, 0.08, 5.2, 8),
+  new THREE.MeshBasicMaterial({ color: '#f0c34e', transparent: true, opacity: 0.34 })
+);
+checkpointBeam.position.y = 2.8;
+checkpoint.add(checkpointBeam);
+checkpoint.position.copy(missionTarget);
+scene.add(checkpoint);
+checkpoint.visible = false;
+
+startButton.addEventListener('click', () => {
+  if (missionComplete) return;
+  missionActive = true;
+  checkpoint.visible = true;
+  window.dispatchEvent(new CustomEvent('dd:mission-start', {
+    detail: { title: 'Reach the Dhanmondi checkpoint', reward: 500, x: missionTarget.x, z: missionTarget.z }
+  }));
+});
+
 function drawMinimap() {
   if (!minimapContext || !minimapCanvas) return;
   const ctx = minimapContext;
@@ -444,6 +475,13 @@ function drawMinimap() {
   }
   ctx.fillStyle = '#e8d5bd';
   for (const person of pedestrians) ctx.fillRect(mapX(person.mesh.position.x) - 1, mapY(person.mesh.position.z) - 1, 2, 2);
+  if (missionActive && !missionComplete) {
+    const mx = mapX(missionTarget.x), my = mapY(missionTarget.z);
+    const pulse = 5 + Math.sin(clock.elapsedTime * 4) * 1.5;
+    ctx.strokeStyle = '#f0c34e'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(mx, my, pulse, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#f0c34e'; ctx.beginPath(); ctx.arc(mx, my, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
   const focus = onFoot ? player.position : car.position;
   const angle = onFoot ? playerHeading : car.rotation.y;
   const px = mapX(focus.x), py = mapY(focus.z);
@@ -461,6 +499,18 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
   if (started) {
+    if (missionActive && !missionComplete) {
+      checkpointRing.rotation.z += dt * 0.45;
+      const activePosition = onFoot ? player.position : car.position;
+      if (Math.hypot(activePosition.x - missionTarget.x, activePosition.z - missionTarget.z) < 5.2) {
+        missionActive = false;
+        missionComplete = true;
+        checkpoint.visible = false;
+        window.dispatchEvent(new CustomEvent('dd:mission-complete', {
+          detail: { reward: 500, title: 'Dhanmondi checkpoint reached' }
+        }));
+      }
+    }
     const forwardAxis = THREE.MathUtils.clamp(moveInputY + (keys.has('KeyW') || keys.has('w') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('s') || keys.has('ArrowDown') ? 1 : 0), -1, 1);
     const steerAxis = THREE.MathUtils.clamp(moveInputX + ((keys.has('KeyA') || keys.has('a') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('d') || keys.has('ArrowRight') ? 1 : 0)), -1, 1);
     const forward = forwardAxis > 0.12;
