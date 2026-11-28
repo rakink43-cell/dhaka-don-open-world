@@ -23,7 +23,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 mount.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xe4f5ff, 0x4d4638, 2.1));
+const skyLight = new THREE.HemisphereLight(0xe4f5ff, 0x4d4638, 2.1);
+scene.add(skyLight);
 const sun = new THREE.DirectionalLight(0xfff0d5, 3.2);
 sun.position.set(-35, 70, 25);
 sun.castShadow = true;
@@ -126,6 +127,34 @@ for (let i = -90; i <= 90; i += 18) {
   }
 }
 
+// Warm street lamps along the main footpaths switch on gradually after dusk.
+const streetLampLights: THREE.PointLight[] = [];
+const streetLampBulbs: THREE.Mesh[] = [];
+const lampPostMaterial = mat('#333a3b', 0.65);
+const lampGlowMaterial = new THREE.MeshStandardMaterial({
+  color: '#ffe0a1', emissive: '#ffbd62', emissiveIntensity: 0, roughness: 0.35
+});
+for (let i = -72; i <= 72; i += 36) {
+  for (const side of [-1, 1]) {
+    const x = side * 12.4;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 5.8, 7), lampPostMaterial);
+    pole.position.set(x, 2.9, i);
+    pole.castShadow = true;
+    scene.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.09, 0.09), lampPostMaterial);
+    arm.position.set(x - side * 0.48, 5.65, i);
+    scene.add(arm);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 6), lampGlowMaterial.clone());
+    bulb.position.set(x - side * 0.9, 5.58, i);
+    scene.add(bulb);
+    streetLampBulbs.push(bulb);
+    const glow = new THREE.PointLight(0xffc878, 0, 17, 2);
+    glow.position.copy(bulb.position);
+    scene.add(glow);
+    streetLampLights.push(glow);
+  }
+}
+
 const car = new THREE.Group();
 const carBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.72, 4.2), mat('#b94135', 0.45));
 carBody.position.y = 0.85;
@@ -149,7 +178,7 @@ scene.add(car);
 // Warm low-beam headlights for night driving. The beams point along the car's
 // local +Z forward axis and stay attached while steering.
 let headlightsOn = false;
-const headlightTargets: THREE.Object3D[] = [];
+let headlightsManualOverride: boolean | null = null;
 const headlightSpots: THREE.SpotLight[] = [];
 for (const side of [-1, 1]) {
   const lamp = new THREE.SpotLight(0xffe6ad, 0, 42, 0.34, 0.55, 1.4);
@@ -159,14 +188,13 @@ for (const side of [-1, 1]) {
   car.add(lamp, target);
   lamp.target = target;
   headlightSpots.push(lamp);
-  headlightTargets.push(target);
 }
 const lightsButton = document.querySelector<HTMLButtonElement>('[data-action="lights"]');
 const updateHeadlights = () => {
-  headlightsOn = !headlightsOn;
-  headlightSpots.forEach(light => { light.intensity = headlightsOn ? 3.2 : 0; });
+  headlightsManualOverride = !(headlightsManualOverride ?? headlightsOn);
+  headlightsOn = headlightsManualOverride;
   if (lightsButton) {
-    lightsButton.textContent = headlightsOn ? 'LIGHTS ON' : 'LIGHTS';
+    lightsButton.textContent = headlightsOn ? 'LIGHTS ON' : 'LIGHTS OFF';
     lightsButton.setAttribute('aria-pressed', String(headlightsOn));
   }
 };
@@ -521,9 +549,68 @@ function drawMinimap() {
 
 const desiredCamera = new THREE.Vector3();
 const clock = new THREE.Clock();
+const worldSkyDay = new THREE.Color('#9bbcc9');
+const worldSkySunset = new THREE.Color('#d18b68');
+const worldSkyNight = new THREE.Color('#101a2a');
+const worldFogColor = new THREE.Color();
+const worldSkyColor = new THREE.Color();
+const worldSunColor = new THREE.Color();
+let worldMinutes = 8 * 60;
+let worldEventTimer = 0;
+const smoothStep = (a: number, b: number, value: number) => {
+  const t = THREE.MathUtils.clamp((value - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+function updateWorldLighting(dt: number) {
+  if (started) worldMinutes = (worldMinutes + dt) % 1440;
+  const hour = worldMinutes / 60;
+  const daylight = smoothStep(5.5, 7.2, hour) * (1 - smoothStep(18.1, 19.8, hour));
+  const sunset = Math.max(
+    smoothStep(16.8, 18.2, hour) * (1 - smoothStep(19.0, 20.0, hour)),
+    smoothStep(4.6, 5.8, hour) * (1 - smoothStep(6.1, 7.0, hour))
+  );
+  const night = 1 - daylight;
+  worldSkyColor.copy(worldSkyNight).lerp(worldSkyDay, daylight).lerp(worldSkySunset, sunset * 0.72);
+  worldFogColor.copy(worldSkyColor);
+  scene.background = worldSkyColor;
+  scene.fog = new THREE.Fog(worldFogColor, 65 + daylight * 25, 230 + daylight * 100);
+  skyLight.intensity = 0.42 + daylight * 1.72;
+  skyLight.color.set('#e4f5ff').lerp(new THREE.Color('#7d91b7'), night * 0.72);
+  skyLight.groundColor.set('#4d4638').lerp(new THREE.Color('#172235'), night * 0.85);
+  sun.intensity = 0.12 + daylight * 3.08;
+  worldSunColor.set('#fff0d5').lerp(new THREE.Color('#ff986b'), sunset * 0.82).lerp(new THREE.Color('#9db9ef'), night * 0.62);
+  sun.color.copy(worldSunColor);
+  const sunAngle = (hour - 6) / 12 * Math.PI;
+  sun.position.set(Math.cos(sunAngle) * 65, Math.max(5, Math.sin(sunAngle) * 72), 25);
+  renderer.toneMappingExposure = 0.78 + daylight * 0.3;
+  const targetHeadlights = headlightsManualOverride ?? (night > 0.48);
+  headlightsOn = targetHeadlights;
+  headlightSpots.forEach(light => {
+    light.intensity = THREE.MathUtils.lerp(light.intensity, targetHeadlights ? 3.2 : 0, 1 - Math.exp(-3.5 * dt));
+  });
+  streetLampLights.forEach(light => {
+    light.intensity = THREE.MathUtils.lerp(light.intensity, night > 0.38 ? 1.7 : 0, 1 - Math.exp(-2.4 * dt));
+  });
+  streetLampBulbs.forEach(bulb => {
+    const material = bulb.material as THREE.MeshStandardMaterial;
+    material.emissiveIntensity = THREE.MathUtils.lerp(material.emissiveIntensity, night > 0.38 ? 1.8 : 0, 1 - Math.exp(-2.4 * dt));
+  });
+  if (lightsButton) {
+    lightsButton.textContent = headlightsManualOverride === null ? 'AUTO LIGHTS' : headlightsOn ? 'LIGHTS ON' : 'LIGHTS OFF';
+    lightsButton.setAttribute('aria-pressed', String(headlightsOn));
+  }
+  worldEventTimer += dt;
+  if (worldEventTimer >= 0.5) {
+    worldEventTimer = 0;
+    window.dispatchEvent(new CustomEvent('dd:world-time', {
+      detail: { hours: Math.floor(worldMinutes / 60), minutes: Math.floor(worldMinutes % 60) }
+    }));
+  }
+}
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
+  updateWorldLighting(dt);
   if (started) {
     if (missionActive && !missionComplete) {
       checkpointRing.rotation.z += dt * 0.45;
