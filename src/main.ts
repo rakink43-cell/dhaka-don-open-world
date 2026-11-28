@@ -780,6 +780,13 @@ function setSignal(bulbs: THREE.Mesh[], active: number) {
 }
 
 // Low-poly Dhaka pedestrians on the footpaths (kept outside the vehicle lanes).
+const npcEyeGeometry = new THREE.SphereGeometry(0.018, 5, 4);
+const npcEyeMaterial = new THREE.MeshBasicMaterial({ color: '#211b18' });
+const npcNoseGeometry = new THREE.SphereGeometry(0.028, 5, 4);
+const npcHairGeometry = new THREE.SphereGeometry(0.18, 7, 5, 0, Math.PI * 2, 0, Math.PI * 0.5);
+const npcBeardGeometry = new THREE.SphereGeometry(0.115, 7, 5, 0, Math.PI * 2, 0.45, Math.PI * 0.45);
+const npcHairMaterials = ['#211b18', '#30251f', '#4a3428'].map(color => new THREE.MeshStandardMaterial({ color, roughness: 1 }));
+
 type Pedestrian = { mesh: THREE.Group; limbs: THREE.Group[]; axis: 'z' | 'x'; fixed: number; progress: number; speed: number; phase: number; crossing: boolean; curbPause: number; curbHold: boolean; motionFactor: number };
 const pedestrians: Pedestrian[] = [];
 const shirtColors = ['#d94f42', '#e0b23d', '#327b9b', '#6d8b4d', '#a65c91', '#e8e1ce', '#df7b35'];
@@ -791,8 +798,22 @@ function makePedestrian(axis: 'z' | 'x', fixed: number, progress: number, index:
   const skin = mat(index % 3 === 0 ? '#9a6245' : index % 3 === 1 ? '#bd865f' : '#d19a70', 0.95);
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.72, 0.28), shirt);
   torso.position.y = 1.15; torso.castShadow = true; person.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 6), skin);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), skin);
   head.position.y = 1.67; head.castShadow = true; person.add(head);
+  // Small shared facial details make nearby pedestrians read as people, not mannequins.
+  const eyeMat = npcEyeMaterial;
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(npcEyeGeometry, eyeMat);
+    eye.position.set(side * 0.067, 1.69, -0.166); person.add(eye);
+  }
+  const nose = new THREE.Mesh(npcNoseGeometry, skin);
+  nose.position.set(0, 1.65, -0.185); person.add(nose);
+  const hair = new THREE.Mesh(npcHairGeometry, npcHairMaterials[index % npcHairMaterials.length]);
+  hair.position.set(0, 1.73, 0.005); person.add(hair);
+  if (index % 3 !== 1) {
+    const facialHair = new THREE.Mesh(npcBeardGeometry, npcHairMaterials[index % npcHairMaterials.length]);
+    facialHair.position.set(0, 1.57, -0.12); person.add(facialHair);
+  }
   const limbs: THREE.Group[] = [];
   for (const side of [-1, 1]) {
     const arm = new THREE.Group(); arm.position.set(side * 0.31, 1.42, 0);
@@ -827,8 +848,46 @@ const playerPants = mat('#263b4a', 0.9);
 const playerSkin = mat('#b77c57', 0.95);
 const playerTorso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.78, 0.32), playerShirt);
 playerTorso.position.y = 1.25; playerTorso.castShadow = true; player.add(playerTorso);
-const playerHead = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), playerSkin);
+const playerHead = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), playerSkin);
 playerHead.position.y = 1.83; playerHead.castShadow = true; player.add(playerHead);
+const playerFace = new THREE.Group();
+playerFace.position.copy(playerHead.position);
+player.add(playerFace);
+const faceSettings = { eyes: 'dark', nose: 'normal', mouth: 'smile', beard: 'none', hair: 'black', skin: '#b77c57' };
+function rebuildPlayerFace() {
+  playerFace.clear();
+  playerSkin.color.set(faceSettings.skin);
+  const eyeColor = faceSettings.eyes === 'hazel' ? '#80613b' : faceSettings.eyes === 'blue' ? '#4e8db1' : '#211b18';
+  const eyeGeo = new THREE.SphereGeometry(0.027, 7, 6);
+  const eyeMat = new THREE.MeshStandardMaterial({ color: eyeColor, roughness: 0.35 });
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(eyeGeo, eyeMat);
+    eye.position.set(side * 0.078, 0.035, -0.185);
+    playerFace.add(eye);
+  }
+  if (faceSettings.nose !== 'small') {
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(faceSettings.nose === 'wide' ? 0.052 : 0.034, 7, 6), playerSkin);
+    nose.scale.set(0.85, 1.25, 0.75); nose.position.set(0, -0.018, -0.205); playerFace.add(nose);
+  }
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(faceSettings.mouth === 'wide' ? 0.105 : 0.07, 0.018, 0.018), new THREE.MeshStandardMaterial({ color: faceSettings.mouth === 'smile' ? '#713d34' : '#4a2925', roughness: 0.8 }));
+  mouth.position.set(0, -0.095, -0.185); playerFace.add(mouth);
+  if (faceSettings.hair !== 'none') {
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.205, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.52), new THREE.MeshStandardMaterial({ color: faceSettings.hair, roughness: 0.95 }));
+    hair.position.y = 0.035; hair.rotation.x = Math.PI; playerFace.add(hair);
+  }
+  if (faceSettings.beard !== 'none') {
+    const beard = new THREE.Mesh(new THREE.SphereGeometry(faceSettings.beard === 'full' ? 0.145 : 0.105, 9, 6, 0, Math.PI * 2, 0.35, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: '#211b18', roughness: 1 }));
+    beard.scale.set(1.05, 0.75, 0.6); beard.position.set(0, -0.105, -0.13); playerFace.add(beard);
+  }
+}
+rebuildPlayerFace();
+document.querySelectorAll<HTMLSelectElement>('[data-face]').forEach(select => {
+  select.addEventListener('change', () => {
+    const key = select.dataset.face as keyof typeof faceSettings;
+    (faceSettings as any)[key] = select.value;
+    rebuildPlayerFace();
+  });
+});
 const playerLimbs: THREE.Group[] = [];
 for (const side of [-1, 1]) {
   const arm = new THREE.Group(); arm.position.set(side * 0.36, 1.55, 0);
