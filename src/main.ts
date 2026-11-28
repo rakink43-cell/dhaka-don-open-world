@@ -14,8 +14,13 @@ const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 50
 camera.position.set(0, 6, 12);
 
 const isMobileDevice = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileDevice ? 0.7 : 0.9));
+const deviceMemoryGB = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+const cpuCores = navigator.hardwareConcurrency || 4;
+const qualityTier: 'low' | 'balanced' | 'high' = deviceMemoryGB <= 4 || cpuCores <= 4 ? 'low' : deviceMemoryGB <= 8 || cpuCores <= 8 ? 'balanced' : 'high';
+const basePixelRatio = qualityTier === 'low' ? (isMobileDevice ? 0.48 : 0.58) : qualityTier === 'balanced' ? (isMobileDevice ? 0.58 : 0.7) : (isMobileDevice ? 0.68 : 0.82);
+const targetFps = qualityTier === 'low' ? 30 : qualityTier === 'balanced' ? 40 : 50;
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power', stencil: false, depth: true, precision: qualityTier === 'low' ? 'mediump' : 'highp' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, basePixelRatio));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -281,8 +286,9 @@ function addShopFront(x: number, z: number, w: number, d: number, h: number, ind
   }
   const fascia = new THREE.Mesh(new THREE.BoxGeometry(awningWidth * 0.92, 0.14, 0.12), mat('#292d2c', 0.72));
   fascia.position.set(0, 2.02, 0.12); face.add(fascia);
-  const warmShopLight = new THREE.PointLight(0xffc879, 0.48, 7, 2);
-  warmShopLight.position.set(0, 3.0, 0.45); face.add(warmShopLight);
+  // Emissive shop fascia gives a warm-lit appearance without adding one GPU light per shop.
+  const warmShopGlow = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.52, 4.2), 0.055, 0.035), new THREE.MeshBasicMaterial({ color: '#ffc879' }));
+  warmShopGlow.position.set(0, 3.0, 0.45); face.add(warmShopGlow);
   const counter = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.62, 5.2), 0.72, 0.55), mat('#75553a', 0.82));
   counter.position.set(0, 0.72, -0.22); face.add(counter);
   const shelf = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.58, 4.8), 0.12, 0.42), mat('#6a5945', 0.85));
@@ -493,7 +499,7 @@ lampPositions.forEach((position, index) => {
   scene.add(bulb);
   streetLampBulbs.push(bulb);
   // One real light for every second lamp; the visible fixtures remain dense.
-  if (index % 10 === 0) {
+  if (index % 22 === 0) {
     const glow = new THREE.PointLight(0xffd08a, 0, 27, 1.65);
     glow.position.copy(bulb.position);
     glow.castShadow = false;
@@ -1172,14 +1178,35 @@ function updateWorldLighting(dt: number) {
 }
 let animationRunning = false;
 let lastFrameTimestamp = 0;
-const FRAME_INTERVAL = 1000 / 30;
+let frameIntervalMs = 1000 / targetFps;
+let qualitySampleStart = 0;
+let qualitySampleFrames = 0;
+let currentPixelRatio = Math.min(devicePixelRatio, basePixelRatio);
 function animate(timestamp = 0) {
   if (!animationRunning || !started || document.hidden) {
     animationRunning = false;
     return;
   }
   requestAnimationFrame(animate);
-  if (lastFrameTimestamp && timestamp - lastFrameTimestamp < FRAME_INTERVAL) return;
+  if (lastFrameTimestamp && timestamp - lastFrameTimestamp < frameIntervalMs) return;
+  qualitySampleFrames++;
+  if (!qualitySampleStart) qualitySampleStart = timestamp;
+  if (timestamp - qualitySampleStart >= 1800) {
+    const measuredFps = qualitySampleFrames * 1000 / (timestamp - qualitySampleStart);
+    const minRatio = isMobileDevice ? 0.38 : 0.45;
+    const maxRatio = Math.min(devicePixelRatio, basePixelRatio);
+    if (measuredFps < targetFps * 0.78) {
+      currentPixelRatio = Math.max(minRatio, currentPixelRatio - 0.08);
+    } else if (measuredFps > targetFps * 1.12) {
+      currentPixelRatio = Math.min(maxRatio, currentPixelRatio + 0.025);
+    }
+    if (Math.abs(currentPixelRatio - renderer.getPixelRatio()) > 0.01) {
+      renderer.setPixelRatio(currentPixelRatio);
+      renderer.setSize(innerWidth, innerHeight, false);
+    }
+    qualitySampleStart = timestamp;
+    qualitySampleFrames = 0;
+  }
   const dt = Math.min(clock.getDelta(), 0.04);
   lastFrameTimestamp = timestamp;
   updateWorldLighting(dt);
@@ -1491,6 +1518,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileDevice ? 0.7 : 0.9));
+  currentPixelRatio = Math.min(currentPixelRatio, devicePixelRatio, basePixelRatio);
+  renderer.setPixelRatio(currentPixelRatio);
   renderer.setSize(innerWidth, innerHeight);
 });
