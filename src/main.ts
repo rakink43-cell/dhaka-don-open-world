@@ -1327,7 +1327,7 @@ function animate(timestamp = 0) {
       steer = THREE.MathUtils.lerp(steer, steerInput, 1 - Math.exp(-7 * dt));
       const speedFactor = THREE.MathUtils.clamp(Math.abs(velocity) / 7, 0, 1);
       // Correct steering polarity: A/left rotates the car toward the left side of the view.
-      car.rotation.y -= steer * Math.sign(velocity) * speedFactor * 1.45 * dt;
+      car.rotation.y += steer * Math.sign(velocity) * speedFactor * 1.45 * dt;
 
       // Sweep movement in short steps to reduce tunnelling through traffic and
       // buildings. Resolve X/Z separately so a blocked turn can slide along an
@@ -1339,9 +1339,10 @@ function animate(timestamp = 0) {
       const stepZ = travelZ / steps;
       let collided = false;
       const canDriveTo = (x: number, z: number) => {
-        if (Math.abs(x) > 105 || Math.abs(z) > 105 || hitsBuilding(x, z, 0.95)) return false;
-        if (traffic.some(actor => Math.hypot(x - actor.x, z - actor.z) < actor.radius + 0.95)) return false;
-        // Pedestrians no longer behave like invisible concrete barriers to the car.
+        if (Math.abs(x) > 105 || Math.abs(z) > 105 || hitsBuilding(x, z, 0.48)) return false;
+        if (traffic.some(actor => Math.hypot(x - actor.x, z - actor.z) < actor.radius + 0.55)) return false;
+        // Pedestrians are intentionally non-blocking for vehicle steering.
+        return true;
       };
       for (let step = 0; step < steps; step++) {
         const candidateX = car.position.x + stepX;
