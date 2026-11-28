@@ -255,7 +255,7 @@ function setSignal(bulbs: THREE.Mesh[], active: number) {
 }
 
 // Low-poly Dhaka pedestrians on the footpaths (kept outside the vehicle lanes).
-type Pedestrian = { mesh: THREE.Group; limbs: THREE.Group[]; axis: 'z' | 'x'; fixed: number; progress: number; speed: number; phase: number; crossing: boolean };
+type Pedestrian = { mesh: THREE.Group; limbs: THREE.Group[]; axis: 'z' | 'x'; fixed: number; progress: number; speed: number; phase: number; crossing: boolean; curbPause: number };
 const pedestrians: Pedestrian[] = [];
 const shirtColors = ['#d94f42', '#e0b23d', '#327b9b', '#6d8b4d', '#a65c91', '#e8e1ce', '#df7b35'];
 const trouserColors = ['#263c4b', '#3e4548', '#55473b', '#29302f'];
@@ -284,7 +284,7 @@ function makePedestrian(axis: 'z' | 'x', fixed: number, progress: number, index:
   person.position.set(axis === 'z' ? fixed : progress, 0.12, axis === 'z' ? progress : fixed);
   person.rotation.y = axis === 'z' ? 0 : Math.PI / 2;
   scene.add(person);
-  pedestrians.push({ mesh: person, limbs, axis, fixed, progress, speed: crossing ? 1.05 * (index % 2 ? -1 : 1) : 0.65 + (index % 4) * 0.13, phase: index * 0.8, crossing });
+  pedestrians.push({ mesh: person, limbs, axis, fixed, progress, speed: crossing ? 1.05 * (index % 2 ? -1 : 1) : 0.65 + (index % 4) * 0.13, phase: index * 0.8, crossing, curbPause: 0 });
 }
 for (let i = 0; i < 12; i++) makePedestrian('z', i % 2 ? 10.6 : -10.6, -92 + i * 16.5, i);
 for (let i = 0; i < 8; i++) makePedestrian('x', i % 2 ? 10.6 : -10.6, -78 + i * 22, i + 12);
@@ -551,13 +551,17 @@ function animate() {
       const nextZ = person.axis === 'z' ? person.progress + person.speed * dt : person.fixed;
       const vehicleAtCrossing = person.crossing && traffic.some(actor => Math.hypot(nextX - actor.x, nextZ - actor.z) < actor.radius + 1.0);
       const crossingBlocked = person.crossing && (!crossingSignalSafe || vehicleAtCrossing);
+      const atCurb = person.crossing && ((person.speed > 0 && person.progress >= 10.6) || (person.speed < 0 && person.progress <= -10.6));
+      if (atCurb && person.curbPause <= 0) person.curbPause = 0.75;
+      const curbWaiting = person.crossing && person.curbPause > 0;
+      if (curbWaiting) person.curbPause = Math.max(0, person.curbPause - dt);
       // Slow down for another pedestrian and pause near the player, car, or traffic.
-      if (!samePathAhead && !nearPlayerOrCar && !crossingBlocked) person.progress += person.speed * dt;
+      if (!samePathAhead && !nearPlayerOrCar && !crossingBlocked && !curbWaiting) person.progress += person.speed * dt;
       if (person.crossing) {
-        // Walk from one sidewalk edge to the other, then reverse direction
-        // only after reaching the far curb rather than looping in the roadway.
-        if (person.progress >= 10.6) { person.progress = 10.6; person.speed = -Math.abs(person.speed); }
-        if (person.progress <= -10.6) { person.progress = -10.6; person.speed = Math.abs(person.speed); }
+        // Briefly pause at the far curb before turning back, keeping the
+        // crossing motion readable and preventing an instant ping-pong turn.
+        if (person.progress >= 10.6) { person.progress = 10.6; if (person.curbPause <= 0) person.speed = -Math.abs(person.speed); }
+        if (person.progress <= -10.6) { person.progress = -10.6; if (person.curbPause <= 0) person.speed = Math.abs(person.speed); }
       } else if (person.progress > 102) person.progress = -102;
       if (person.axis === 'z') person.mesh.position.set(person.fixed, 0.12, person.progress);
       else person.mesh.position.set(person.progress, 0.12, person.fixed);
