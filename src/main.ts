@@ -561,6 +561,14 @@ function animate() {
       } else if (person.progress > 102) person.progress = -102;
       if (person.axis === 'z') person.mesh.position.set(person.fixed, 0.12, person.progress);
       else person.mesh.position.set(person.progress, 0.12, person.fixed);
+      // Crossing NPCs turn to face their actual travel direction when they
+      // reverse at the opposite curb; sidewalk walkers keep their route facing.
+      if (person.crossing) {
+        const facing = person.axis === 'z'
+          ? (person.speed >= 0 ? 0 : Math.PI)
+          : (person.speed >= 0 ? Math.PI / 2 : -Math.PI / 2);
+        person.mesh.rotation.y = facing;
+      }
       const gait = (!samePathAhead && !nearPlayerOrCar && !crossingBlocked) ? Math.sin(walkTime * 5 + person.phase) * 0.38 : 0;
       person.limbs[0].rotation.x = gait;
       person.limbs[1].rotation.x = -gait;
