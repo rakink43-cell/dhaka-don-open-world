@@ -305,6 +305,73 @@ function addShopFront(x: number, z: number, w: number, d: number, h: number, ind
   categoryTexture.colorSpace = THREE.SRGBColorSpace;
   const categorySign = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(awningWidth * 0.72, 5.8), 0.42), new THREE.MeshBasicMaterial({ map: categoryTexture }));
   categorySign.position.set(0, 2.14, 0.14); face.add(categorySign);
+
+  // Street-facing shop props vary by business instead of repeating one generic frontage.
+  const isTea = signData.title.includes('চায়ের') || signData.title.includes('টং');
+  const isGrocery = signData.title.includes('মুদি');
+  const isSalon = signData.title.includes('সেলুন');
+  const isPharmacy = signData.title.includes('ফার্মেসি');
+  const isHotel = signData.title.includes('হোটেল');
+  const isClothing = signData.title.includes('কাপড়');
+  if (isTea || isHotel) {
+    // Low tea-stall bench and three metal stools.
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(Math.min(awningWidth * 0.66, 3.8), 0.16, 0.42), mat('#765239', 0.88));
+    bench.position.set(0, 0.48, 1.34); face.add(bench);
+    for (const stoolX of [-1.35, 0, 1.35]) {
+      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.09, 10), mat('#9a9b94', 0.62));
+      seat.position.set(stoolX, 0.48, 1.88); face.add(seat);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.46, 7), mat('#454b49', 0.78));
+      leg.position.set(stoolX, 0.24, 1.88); face.add(leg);
+    }
+    if (isTea) {
+      const kettle = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mat('#a9aaa4', 0.32));
+      kettle.scale.set(1, 0.82, 1); kettle.position.set(-0.72, 1.2, 0.28); face.add(kettle);
+      const kettleLid = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.045, 10), mat('#777e7b', 0.35));
+      kettleLid.position.set(-0.72, 1.38, 0.28); face.add(kettleLid);
+      for (let cup = 0; cup < 4; cup++) {
+        const glassCup = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.14, 8), new THREE.MeshStandardMaterial({ color: '#d9d0b9', roughness: 0.22, metalness: 0.12, transparent: true, opacity: 0.78 }));
+        glassCup.position.set(0.25 + cup * 0.19, 1.12, 0.25); face.add(glassCup);
+      }
+    }
+  }
+  if (isGrocery || isHotel || isClothing) {
+    for (let crate = 0; crate < 3; crate++) {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.38, 0.42), mat(crate === 1 ? '#9c7048' : '#b28a59', 0.96));
+      box.position.set(-awningWidth * 0.34 + crate * 0.52, 0.36, 1.08 + (crate === 2 ? 0.12 : 0));
+      face.add(box);
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.045, 0.44), mat('#755638', 0.9));
+      rim.position.set(box.position.x, 0.56, box.position.z); face.add(rim);
+    }
+  }
+  if (isSalon) {
+    // Classic red-white-blue barber pole beside the shutter.
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.82, 12), mat('#eee8d9', 0.38));
+    pole.position.set(awningWidth * 0.39, 1.72, 0.2); face.add(pole);
+    for (let band = 0; band < 4; band++) {
+      const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.122, 0.035, 5, 14), mat(band % 2 ? '#285e9a' : '#b63c35', 0.48));
+      stripe.rotation.x = Math.PI / 2; stripe.position.set(awningWidth * 0.39, 1.43 + band * 0.19, 0.2); face.add(stripe);
+    }
+  }
+  if (isPharmacy) {
+    const crossMat = new THREE.MeshBasicMaterial({ color: '#e5f4e8' });
+    const crossBack = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.1), new THREE.MeshBasicMaterial({ color: '#23734d' }));
+    crossBack.position.set(awningWidth * 0.4, 2.8, 0.16); face.add(crossBack);
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.12), crossMat);
+    crossV.position.set(crossBack.position.x, 2.8, 0.23); face.add(crossV);
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.12), crossMat);
+    crossH.position.set(crossBack.position.x, 2.8, 0.23); face.add(crossH);
+  }
+  if (isClothing) {
+    // A simple outdoor clothes rail adds colour and depth to the storefront.
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.7, 7), mat('#8a8d88', 0.48));
+    rail.rotation.z = Math.PI / 2; rail.position.set(0, 1.78, 1.05); face.add(rail);
+    for (let garment = 0; garment < 4; garment++) {
+      const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.58, 0.055), mat(['#8e3e59', '#315e83', '#c18a3c', '#47745c'][garment], 0.92));
+      cloth.position.set(-0.55 + garment * 0.37, 1.43, 1.06); face.add(cloth);
+      const hanger = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 4, 10, Math.PI), mat('#b9bcb7', 0.45));
+      hanger.position.set(-0.55 + garment * 0.37, 1.78, 1.06); face.add(hanger);
+    }
+  }
   face.position.set(x, 0.14, z);
   if (alongZ) {
     face.position.z += Math.sign(z) * (d / 2 + 0.16);
