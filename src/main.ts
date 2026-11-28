@@ -146,6 +146,32 @@ for (const x of [-1.08, 1.08]) for (const z of [-1.35, 1.35]) {
 car.position.set(0, 0.1, 5);
 scene.add(car);
 
+// Warm low-beam headlights for night driving. The beams point along the car's
+// local +Z forward axis and stay attached while steering.
+let headlightsOn = false;
+const headlightTargets: THREE.Object3D[] = [];
+const headlightSpots: THREE.SpotLight[] = [];
+for (const side of [-1, 1]) {
+  const lamp = new THREE.SpotLight(0xffe6ad, 0, 42, 0.34, 0.55, 1.4);
+  lamp.position.set(side * 0.67, 0.82, 2.02);
+  const target = new THREE.Object3D();
+  target.position.set(side * 0.8, 0.1, 28);
+  car.add(lamp, target);
+  lamp.target = target;
+  headlightSpots.push(lamp);
+  headlightTargets.push(target);
+}
+const lightsButton = document.querySelector<HTMLButtonElement>('[data-action="lights"]');
+const updateHeadlights = () => {
+  headlightsOn = !headlightsOn;
+  headlightSpots.forEach(light => { light.intensity = headlightsOn ? 3.2 : 0; });
+  if (lightsButton) {
+    lightsButton.textContent = headlightsOn ? 'LIGHTS ON' : 'LIGHTS';
+    lightsButton.setAttribute('aria-pressed', String(headlightsOn));
+  }
+};
+lightsButton?.addEventListener('click', (event) => { event.preventDefault(); updateHeadlights(); });
+
 // Procedural Bangladeshi traffic: CNG, cycle-rickshaw, local bus and microbus.
 // Each vehicle has a simple physical footprint used by the player collision check.
 type TrafficKind = 'cng' | 'rickshaw' | 'bus' | 'microbus';
@@ -386,7 +412,7 @@ const releaseCamera = (event: PointerEvent) => { if (event.pointerId === cameraP
 cameraTouchZone?.addEventListener('pointerup', releaseCamera);
 cameraTouchZone?.addEventListener('pointercancel', releaseCamera);
 cameraTouchZone?.addEventListener('lostpointercapture', releaseCamera);
-addEventListener('keydown', (e) => { keys.add(e.code); keys.add(e.key.toLowerCase()); if (e.code === 'KeyE' && !e.repeat) toggleQueued = true; if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault(); });
+addEventListener('keydown', (e) => { keys.add(e.code); keys.add(e.key.toLowerCase()); if (e.code === 'KeyE' && !e.repeat) toggleQueued = true; if (e.code === 'KeyL' && !e.repeat) updateHeadlights(); if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', (e) => { keys.delete(e.code); keys.delete(e.key.toLowerCase()); });
 const releaseControls = () => { keys.clear(); resetJoystick(); cameraPointer = null; };
 addEventListener('blur', releaseControls);
