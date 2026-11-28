@@ -551,7 +551,6 @@ function animate() {
         : Number.isFinite(nearestPathGap)
           ? THREE.MathUtils.clamp((nearestPathGap - 1.15) / 1.35, 0, 1)
           : 1;
-      const samePathAhead = crowdFactor < 0.98;
       const activeX = onFoot ? player.position.x : car.position.x;
       const activeZ = onFoot ? player.position.z : car.position.z;
       const nearPlayerOrCar = Math.hypot(
