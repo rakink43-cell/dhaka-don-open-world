@@ -227,3 +227,101 @@ body{touch-action:none}
   .intro-card h1 { font-size: 38px; }
   .intro-card p { margin: 6px 0 12px; }
 }
+
+
+/* Desktop open-world HUD: original DHAKA-DON styling with a familiar action-game layout. */
+.desktop-player-hud {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: absolute;
+  left: 28px;
+  top: 108px;
+  width: 224px;
+  z-index: 8;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
+}
+.money-panel,.player-panel {
+  padding: 13px 15px;
+  background: linear-gradient(110deg,rgba(9,16,21,.88),rgba(16,28,35,.68));
+  border-left: 3px solid #e6b34b;
+  box-shadow: 0 5px 22px #0005;
+  backdrop-filter: blur(8px);
+}
+.hud-panel-kicker {
+  color: #d6b15d;
+  font: 800 9px 'Barlow Condensed',sans-serif;
+  letter-spacing: 2px;
+}
+.money-panel>strong {
+  display: block;
+  margin: 3px 0 8px;
+  color: #f5f5ef;
+  font: 800 27px 'Barlow Condensed',sans-serif;
+  letter-spacing: .5px;
+}
+.bank-row { display:flex;justify-content:space-between;align-items:center;border-top:1px solid #ffffff20;padding-top:7px;font-size:9px;letter-spacing:1px;color:#aebdc0 }
+.bank-row b { color:#e7ece7;font:700 12px 'Barlow Condensed',sans-serif;letter-spacing:.4px }
+.player-rank { display:flex;align-items:center;gap:7px;margin-bottom:12px;font:800 9px 'Barlow Condensed',sans-serif;letter-spacing:1.2px;color:#dce5e4 }
+.player-rank b { margin-left:auto;color:#e6b34b;font-size:10px }
+.rank-dot { width:7px;height:7px;border-radius:50%;background:#69c68a;box-shadow:0 0 8px #69c68a }
+.stat-line { display:grid;grid-template-columns:52px 1fr 22px;align-items:center;gap:7px;margin-top:8px;font-size:8px;font-weight:800;letter-spacing:.7px;color:#aebdc0 }
+.stat-line b { text-align:right;color:#f4f5ef;font:700 10px 'Barlow Condensed',sans-serif }
+.stat-track { height:5px;background:#ffffff25;border-radius:8px;overflow:hidden }
+.stat-track i { display:block;height:100%;border-radius:8px }
+.health-fill { width:100%;background:#d65a4f }
+.stamina-fill { width:100%;background:#d6b15d }
+.minimap-panel {
+  position:absolute;
+  right:28px;
+  bottom:28px;
+  width:232px;
+  padding:8px;
+  z-index:8;
+  background:linear-gradient(145deg,rgba(8,15,19,.9),rgba(18,29,35,.78));
+  border:1px solid #ffffff45;
+  box-shadow:0 8px 28px #0008;
+  backdrop-filter:blur(8px);
+  pointer-events:none;
+}
+.minimap-heading,.minimap-footer { display:flex;justify-content:space-between;align-items:center;padding:2px 3px 7px;color:#e8ece7;font:800 9px 'Barlow Condensed',sans-serif;letter-spacing:1.4px }
+.minimap-heading b { color:#e6b34b }
+#minimap { display:block;width:214px;height:214px;background:#29383a;border:1px solid #ffffff30 }
+.minimap-footer { padding:7px 3px 1px;color:#aebdc0;font-size:8px;letter-spacing:.7px }
+.minimap-footer>span:first-child { display:flex;align-items:center;gap:5px }
+.map-player-dot { display:inline-block;width:6px;height:6px;border-radius:50%;background:#f2d06f;box-shadow:0 0 7px #f2d06f }
+.rotate-overlay { display:none }
+@media (max-width: 900px) {
+  .desktop-player-hud,.minimap-panel { display:none }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  .rotate-overlay {
+    position:fixed;inset:0;z-index:1000;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:28px;text-align:center;
+    color:#f7f8f6;background:radial-gradient(circle at 50% 38%,#263a42 0,#111c24 58%,#090f14 100%);
+  }
+  .rotate-icon {
+    width:76px;height:54px;margin-bottom:28px;position:relative;
+    border:3px solid #e6b34b;border-radius:9px;
+    transform:rotate(-90deg);
+    box-shadow:0 0 24px #e6b34b30;
+  }
+  .rotate-icon:before { content:"";position:absolute;inset:5px;border:1px solid #ffffff55;border-radius:3px }
+  .rotate-icon:after { content:"";position:absolute;width:22px;height:22px;right:-13px;top:-16px;border:3px solid #e6b34b;border-left-color:transparent;border-bottom-color:transparent;border-radius:50%;transform:rotate(22deg) }
+  .rotate-icon span { position:absolute;width:3px;height:3px;border-radius:50%;background:#e6b34b;bottom:3px;left:50%;transform:translateX(-50%) }
+  .rotate-kicker { margin:0 0 10px;color:#e6b34b;font-size:9px;font-weight:800;letter-spacing:3px }
+  .rotate-overlay h2 { margin:0;font:800 clamp(29px,8vw,42px)/1 'Barlow Condensed',sans-serif;letter-spacing:1px }
+  .rotate-overlay>p:not(.rotate-kicker) { max-width:270px;color:#bac8ca;font-size:12px;line-height:1.7 }
+  .rotate-hint { margin-top:20px;padding:9px 13px;border:1px solid #e6b34b66;color:#e6b34b;font-size:8px;font-weight:800;letter-spacing:2px }
+}
+@media (max-width: 900px) and (orientation: landscape) {
+  .hud-top { padding:8px 14px }
+  .desktop-player-hud,.minimap-panel { display:none }
+}
+@media (min-width: 901px) {
+  .hud-top { padding:20px 28px }
+  .hud-bottom { left:28px;bottom:24px }
+  .build-tag { right:28px;bottom:24px }
+}
