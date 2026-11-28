@@ -74,6 +74,18 @@ for (const sign of [-1, 1]) {
   }
 }
 
+// Accessible curb ramps and textured landing pads at the zebra crossings.
+// The gentle-looking ramp strips bridge the raised footpath and road edge.
+for (const sign of [-1, 1]) {
+  box(2.2, 0.035, 2.1, '#9b9d98', 0, 0.17, sign * 9.8);
+  box(2.1, 0.035, 2.2, '#9b9d98', sign * 9.8, 0.17, 0);
+  // Tactile-style warning tiles placed on the sidewalk side of each crossing.
+  for (let tile = -1; tile <= 1; tile++) {
+    box(0.42, 0.04, 0.42, '#d5b96a', tile * 0.55, 0.19, sign * 8.9);
+    box(0.42, 0.04, 0.42, '#d5b96a', sign * 8.9, 0.19, tile * 0.55);
+  }
+}
+
 // Low-poly Dhaka-inspired building blocks with colorful shop-level accents.
 const buildingColliders: { x: number; z: number; halfW: number; halfD: number }[] = [];
 function hitsBuilding(x: number, z: number, padding = 0) {
