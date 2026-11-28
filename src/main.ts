@@ -534,11 +534,24 @@ function animate() {
     // Walk pedestrians along sidewalk loops; swing arms and legs for a visible gait.
     const walkTime = clock.elapsedTime;
     for (const person of pedestrians) {
-      const samePathAhead = pedestrians.some(other => {
-        if (other === person || other.axis !== person.axis || other.crossing !== person.crossing || Math.abs(other.fixed - person.fixed) > 0.1) return false;
-        const gap = person.crossing ? other.progress - person.progress : (other.progress - person.progress + 204) % 204;
-        return gap > 0.05 && gap < 2.0;
-      });
+      // Find the nearest walker ahead on this exact path. Use the travel
+      // direction for crossing NPCs so return walkers are not treated as leaders.
+      let nearestPathGap = Infinity;
+      for (const other of pedestrians) {
+        if (other === person || other.axis !== person.axis || other.crossing !== person.crossing || Math.abs(other.fixed - person.fixed) > 0.1) continue;
+        const rawGap = other.progress - person.progress;
+        const gap = person.crossing
+          ? Math.sign(person.speed || 1) * rawGap
+          : (rawGap + 204) % 204;
+        if (gap > 0.05 && gap < nearestPathGap) nearestPathGap = gap;
+      }
+      // Smoothly reduce speed as the gap closes, preserving a small buffer.
+      const crowdFactor = nearestPathGap < 1.15
+        ? 0
+        : Number.isFinite(nearestPathGap)
+          ? THREE.MathUtils.clamp((nearestPathGap - 1.15) / 1.35, 0, 1)
+          : 1;
+      const samePathAhead = crowdFactor < 0.98;
       const activeX = onFoot ? player.position.x : car.position.x;
       const activeZ = onFoot ? player.position.z : car.position.z;
       const nearPlayerOrCar = Math.hypot(
@@ -564,7 +577,7 @@ function animate() {
       }
       const curbWaiting = person.crossing && person.curbHold;
       // Slow down for another pedestrian and pause near the player, car, or traffic.
-      if (!samePathAhead && !nearPlayerOrCar && !crossingBlocked && !curbWaiting) person.progress += person.speed * dt;
+      if (!nearPlayerOrCar && !crossingBlocked && !curbWaiting) person.progress += person.speed * dt * crowdFactor;
       if (person.crossing) {
         // Reverse only after the pause has elapsed AND the crossing is clear.
         // curbHold prevents the pause timer from restarting while waiting.
