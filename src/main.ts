@@ -88,7 +88,7 @@ for (const sign of [-1, 1]) {
 }
 
 // Low-poly Dhaka-inspired building blocks with colorful shop-level accents.
-const buildingColliders: { x: number; z: number; halfW: number; halfD: number }[] = [];
+const buildingColliders: { x: number; z: number; halfW: number; halfD: number; height: number }[] = [];
 function hitsBuilding(x: number, z: number, padding = 0) {
   return buildingColliders.some(o => Math.abs(x - o.x) < o.halfW + padding && Math.abs(z - o.z) < o.halfD + padding);
 }
@@ -101,7 +101,7 @@ for (let x = -78; x <= 78; x += 26) {
     const w = 13 + random() * 7;
     const d = 13 + random() * 7;
     const h = 8 + random() * 28;
-    buildingColliders.push({ x, z, halfW: w / 2 + 1.2, halfD: d / 2 + 1.2 });
+    buildingColliders.push({ x, z, halfW: w / 2 + 1.2, halfD: d / 2 + 1.2, height: h });
     box(w, h, d, palette[Math.floor(random() * palette.length)], x, 0.14, z);
     if (random() > 0.45) box(w * 0.35, 2.1, d * 0.3, '#8c9695', x - 1, h + 0.14, z);
     if (Math.abs(z) < 44) box(w * 0.72, 1.2, 0.35, '#2d6b70', x, 1.2, z + Math.sign(z) * d * 0.52);
@@ -171,13 +171,8 @@ function addShopFront(x: number, z: number, w: number, d: number, h: number, ind
   scene.add(face);
 }
 let shopIndex = 0;
-for (let x = -78; x <= 78; x += 26) {
-  for (let z = -78; z <= 78; z += 26) {
-    if (Math.abs(x) < 18 || Math.abs(z) < 18) continue;
-    const w = 13 + ((Math.abs(x * 7 + z * 3) % 7) / 7) * 7;
-    const d = 13 + ((Math.abs(z * 5 + x * 2) % 7) / 7) * 7;
-    addShopFront(x, z, w, d, 16, shopIndex++);
-  }
+for (const building of buildingColliders) {
+  addShopFront(building.x, building.z, building.halfW * 2 - 2.4, building.halfD * 2 - 2.4, building.height, shopIndex++);
 }
 
 // Concrete utility poles and bundled overhead cables, a familiar Dhaka streetscape.
