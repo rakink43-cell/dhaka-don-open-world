@@ -269,9 +269,42 @@ function addShopFront(x: number, z: number, w: number, d: number, h: number, ind
     glass.position.set(win * 1.35, Math.min(h - 2.4, 5.2), 0.075);
     face.add(glass);
   }
-  const awning = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.82, 7.6), 0.18, 1.05), mat(index % 2 ? '#b94e3d' : '#3d7774', 0.72));
+  const awningWidth = Math.min(w * 0.82, 7.6);
+  const awning = new THREE.Mesh(new THREE.BoxGeometry(awningWidth, 0.18, 1.05), mat(index % 2 ? '#b94e3d' : '#3d7774', 0.72));
   awning.position.set(0, 3.55, 0.55);
   face.add(awning);
+  // Striped fabric valance, a warm shop light and visible counter goods.
+  for (let stripe = -4; stripe <= 4; stripe++) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(awningWidth / 9 * 0.78, 0.2, 0.07), mat(stripe % 2 === 0 ? '#ead9b8' : (index % 2 ? '#9d342d' : '#285d59'), 0.88));
+    strip.position.set(stripe * awningWidth / 9, 3.38, 1.05);
+    face.add(strip);
+  }
+  const fascia = new THREE.Mesh(new THREE.BoxGeometry(awningWidth * 0.92, 0.14, 0.12), mat('#292d2c', 0.72));
+  fascia.position.set(0, 2.02, 0.12); face.add(fascia);
+  const warmShopLight = new THREE.PointLight(0xffc879, 0.48, 7, 2);
+  warmShopLight.position.set(0, 3.0, 0.45); face.add(warmShopLight);
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.62, 5.2), 0.72, 0.55), mat('#75553a', 0.82));
+  counter.position.set(0, 0.72, -0.22); face.add(counter);
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.58, 4.8), 0.12, 0.42), mat('#6a5945', 0.85));
+  shelf.position.set(0, 1.72, -0.32); face.add(shelf);
+  for (let item = -3; item <= 3; item++) {
+    const productColor = ['#d5a342', '#b54e3e', '#4c8a68', '#d7d0b9'][(item + 7) % 4];
+    const goods = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.12, 0.34 + (Math.abs(item) % 2) * 0.12, 8), mat(productColor, 0.58));
+    goods.position.set(item * 0.48, 1.98, -0.24); face.add(goods);
+  }
+  // Small Bengali category plaque on the side of the shop fascia.
+  const categoryCanvas = document.createElement('canvas'); categoryCanvas.width = 320; categoryCanvas.height = 96;
+  const categoryCtx = categoryCanvas.getContext('2d');
+  if (categoryCtx) {
+    categoryCtx.fillStyle = '#f2e5c7'; categoryCtx.fillRect(0, 0, 320, 96);
+    categoryCtx.fillStyle = '#292b29'; categoryCtx.font = 'bold 48px sans-serif';
+    categoryCtx.textAlign = 'center'; categoryCtx.textBaseline = 'middle';
+    categoryCtx.fillText(index % 4 === 0 ? 'খুচরা বিক্রয়' : index % 4 === 1 ? 'খোলা আছে' : index % 4 === 2 ? 'সেবা পাওয়া যায়' : 'স্বাগতম', 160, 50);
+  }
+  const categoryTexture = new THREE.CanvasTexture(categoryCanvas);
+  categoryTexture.colorSpace = THREE.SRGBColorSpace;
+  const categorySign = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(awningWidth * 0.72, 5.8), 0.42), new THREE.MeshBasicMaterial({ map: categoryTexture }));
+  categorySign.position.set(0, 2.14, 0.14); face.add(categorySign);
   face.position.set(x, 0.14, z);
   if (alongZ) {
     face.position.z += Math.sign(z) * (d / 2 + 0.16);
@@ -575,9 +608,24 @@ function makeTraffic(kind: TrafficKind, x: number, z: number, yaw: number, speed
     // Local destination board: simple high-contrast DHAKA • LOCAL label.
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 96;
     const ctx = canvas.getContext('2d');
-    if (ctx) { ctx.fillStyle = '#14232a'; ctx.fillRect(0, 0, 512, 96); ctx.fillStyle = '#f4d66e'; ctx.font = 'bold 54px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DHAKA • LOCAL', 256, 67); }
+    if (ctx) { ctx.fillStyle = '#14232a'; ctx.fillRect(0, 0, 512, 96); ctx.fillStyle = '#f4d66e'; ctx.font = 'bold 54px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ঢাকা • লোকাল', 256, 67); }
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.27), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas) }));
     sign.position.set(0, 2.92, 3.17); g.add(sign);
+    // Destination board lettering and roof luggage rails used by local buses.
+    const routeCanvas = document.createElement('canvas'); routeCanvas.width = 384; routeCanvas.height = 96;
+    const routeCtx = routeCanvas.getContext('2d');
+    if (routeCtx) {
+      routeCtx.fillStyle = '#f3d66c'; routeCtx.fillRect(0, 0, 384, 96);
+      routeCtx.fillStyle = '#18272b'; routeCtx.font = 'bold 48px sans-serif'; routeCtx.textAlign = 'center';
+      routeCtx.fillText('মিরপুর • গুলিস্তান', 192, 65);
+    }
+    const routeTexture = new THREE.CanvasTexture(routeCanvas); routeTexture.colorSpace = THREE.SRGBColorSpace;
+    const routeBoard = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.38), new THREE.MeshBasicMaterial({ map: routeTexture }));
+    routeBoard.position.set(0, 2.91, 3.19); g.add(routeBoard);
+    for (const railX of [-0.82, 0.82]) {
+      part(g, 0.07, 0.14, 4.9, trafficMaterials.metal, railX, 3.18, 0);
+    }
+    for (let railZ = -2.25; railZ <= 2.26; railZ += 4.5) part(g, 1.7, 0.14, 0.07, trafficMaterials.metal, 0, 3.18, railZ);
     for (const wx of [-1.22, 1.22]) for (const wz of [-2.15, 2.15]) trafficWheel(g, wx, wz, 0.48);
   } else {
     part(g, 1.95, 0.85, 4.25, trafficMaterials.cream, 0, 0.95, 0);
@@ -592,6 +640,11 @@ function makeTraffic(kind: TrafficKind, x: number, z: number, yaw: number, speed
       trafficWheel(g, side * 0.98, -1.35, 0.38); trafficWheel(g, side * 0.98, 1.35, 0.38);
       part(g, 0.2, 0.08, 0.12, trafficMaterials.black, side * 1.05, 1.8, 0.92);
     }
+    // Rear roof carrier and sliding side-door handle.
+    part(g, 1.15, 0.08, 0.08, trafficMaterials.metal, 0, 2.18, -1.0);
+    part(g, 0.08, 0.32, 0.08, trafficMaterials.metal, -0.5, 2.02, -1.0);
+    part(g, 0.08, 0.32, 0.08, trafficMaterials.metal, 0.5, 2.02, -1.0);
+    part(g, 0.22, 0.045, 0.06, trafficMaterials.metal, 0.86, 1.38, -0.3);
   }
   // Vehicle finish details: bumpers, lamps, mirrors, registration plates and wheel hubs.
   const frontLampMat = new THREE.MeshStandardMaterial({ color: '#fff1c4', emissive: '#f4d99a', emissiveIntensity: 0.65, roughness: 0.3 });
