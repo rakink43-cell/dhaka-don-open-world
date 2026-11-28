@@ -334,6 +334,7 @@ let cameraPitch = 0.18;
 const joystick = document.querySelector<HTMLElement>('#move-joystick');
 const joystickThumb = document.querySelector<HTMLElement>('#joystick-thumb');
 const cameraTouchZone = document.querySelector<HTMLElement>('#camera-touch-zone');
+const vehicleToggleButton = document.querySelector<HTMLButtonElement>('[data-action="toggle"]');
 let joystickPointer: number | null = null;
 let cameraPointer: number | null = null;
 let cameraLastX = 0;
@@ -362,7 +363,8 @@ joystick?.addEventListener('pointermove', event => {
   if (event.pointerId === joystickPointer) { event.preventDefault(); updateJoystick(event); }
 });
 joystick?.addEventListener('pointerup', event => { if (event.pointerId === joystickPointer) resetJoystick(); });
-joystick?.addEventListener('pointercancel', resetJoystick);
+joystick?.addEventListener('pointercancel', event => { if (event.pointerId === joystickPointer) resetJoystick(); });
+joystick?.addEventListener('lostpointercapture', event => { if (event.pointerId === joystickPointer) resetJoystick(); });
 cameraTouchZone?.addEventListener('pointerdown', event => {
   if (event.pointerType === 'mouse' && event.button !== 0) return;
   event.preventDefault(); cameraPointer = event.pointerId; cameraLastX = event.clientX; cameraLastY = event.clientY;
@@ -379,6 +381,7 @@ cameraTouchZone?.addEventListener('pointermove', event => {
 const releaseCamera = (event: PointerEvent) => { if (event.pointerId === cameraPointer) cameraPointer = null; };
 cameraTouchZone?.addEventListener('pointerup', releaseCamera);
 cameraTouchZone?.addEventListener('pointercancel', releaseCamera);
+cameraTouchZone?.addEventListener('lostpointercapture', releaseCamera);
 addEventListener('keydown', (e) => { keys.add(e.code); keys.add(e.key.toLowerCase()); if (e.code === 'KeyE' && !e.repeat) toggleQueued = true; if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', (e) => { keys.delete(e.code); keys.delete(e.key.toLowerCase()); });
 const releaseControls = () => { keys.clear(); resetJoystick(); cameraPointer = null; };
@@ -405,7 +408,7 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.04);
   if (started) {
     const forwardAxis = THREE.MathUtils.clamp(moveInputY + (keys.has('KeyW') || keys.has('w') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('s') || keys.has('ArrowDown') ? 1 : 0), -1, 1);
-    const steerAxis = moveInputX + ((keys.has('KeyA') || keys.has('a') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('d') || keys.has('ArrowRight') ? 1 : 0));
+    const steerAxis = THREE.MathUtils.clamp(moveInputX + ((keys.has('KeyA') || keys.has('a') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('d') || keys.has('ArrowRight') ? 1 : 0)), -1, 1);
     const forward = forwardAxis > 0.12;
     const reverse = forwardAxis < -0.12;
     const left = steerAxis > 0.12;
@@ -439,6 +442,15 @@ function animate() {
         const nearCar = Math.hypot(player.position.x - car.position.x, player.position.z - car.position.z) < 4.2;
         if (nearCar) { onFoot = false; player.visible = false; car.visible = true; }
       }
+      if (vehicleToggleButton) vehicleToggleButton.textContent = onFoot ? 'ENTER' : 'EXIT';
+    }
+    if (vehicleToggleButton && onFoot) {
+      const canEnterCar = Math.hypot(player.position.x - car.position.x, player.position.z - car.position.z) < 4.2;
+      vehicleToggleButton.textContent = canEnterCar ? 'ENTER' : 'CAR';
+      vehicleToggleButton.setAttribute('aria-label', canEnterCar ? 'Enter vehicle' : 'Walk to your car to enter');
+    } else if (vehicleToggleButton) {
+      vehicleToggleButton.textContent = 'EXIT';
+      vehicleToggleButton.setAttribute('aria-label', 'Exit vehicle');
     }
     if (onFoot) {
       const localX = THREE.MathUtils.clamp(steerAxis, -1, 1);
