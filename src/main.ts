@@ -284,7 +284,7 @@ function makePedestrian(axis: 'z' | 'x', fixed: number, progress: number, index:
   person.position.set(axis === 'z' ? fixed : progress, 0.12, axis === 'z' ? progress : fixed);
   person.rotation.y = axis === 'z' ? 0 : Math.PI / 2;
   scene.add(person);
-  pedestrians.push({ mesh: person, limbs, axis, fixed, progress, speed: (crossing ? 1.05 : 0.65 + (index % 4) * 0.13) * (index % 2 ? -1 : 1), phase: index * 0.8, crossing });
+  pedestrians.push({ mesh: person, limbs, axis, fixed, progress, speed: crossing ? 1.05 * (index % 2 ? -1 : 1) : 0.65 + (index % 4) * 0.13, phase: index * 0.8, crossing });
 }
 for (let i = 0; i < 12; i++) makePedestrian('z', i % 2 ? 10.6 : -10.6, -92 + i * 16.5, i);
 for (let i = 0; i < 8; i++) makePedestrian('x', i % 2 ? 10.6 : -10.6, -78 + i * 22, i + 12);
