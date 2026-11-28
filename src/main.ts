@@ -14,15 +14,17 @@ const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 50
 camera.position.set(0, 6, 12);
 
 const isMobileDevice = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
-const deviceMemoryGB = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
-const cpuCores = navigator.hardwareConcurrency || 4;
-const qualityTier: 'low' | 'balanced' | 'high' = deviceMemoryGB <= 4 || cpuCores <= 4 ? 'low' : deviceMemoryGB <= 8 || cpuCores <= 8 ? 'balanced' : 'high';
-const basePixelRatio = qualityTier === 'low' ? (isMobileDevice ? 0.48 : 0.58) : qualityTier === 'balanced' ? (isMobileDevice ? 0.58 : 0.7) : (isMobileDevice ? 0.68 : 0.82);
-const targetFps = qualityTier === 'low' ? 30 : qualityTier === 'balanced' ? 40 : 50;
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: qualityTier === 'low' ? 'low-power' : 'high-performance', stencil: false, depth: true, precision: qualityTier === 'low' ? 'mediump' : 'highp' });
+const deviceMemoryGB = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+const cpuCores = navigator.hardwareConcurrency || 8;
+// Avoid forcing ordinary PCs into the lowest visual preset when browsers hide hardware hints.
+const qualityTier: 'low' | 'balanced' | 'high' = deviceMemoryGB <= 3 || cpuCores <= 4 ? 'low' : deviceMemoryGB <= 6 || cpuCores <= 6 ? 'balanced' : 'high';
+const basePixelRatio = qualityTier === 'low' ? (isMobileDevice ? 0.62 : 0.68) : qualityTier === 'balanced' ? (isMobileDevice ? 0.76 : 0.86) : (isMobileDevice ? 0.9 : 1.0);
+const targetFps = qualityTier === 'low' ? 30 : qualityTier === 'balanced' ? 45 : 60;
+const renderer = new THREE.WebGLRenderer({ antialias: qualityTier === 'high', powerPreference: qualityTier === 'low' ? 'low-power' : 'high-performance', stencil: false, depth: true, precision: qualityTier === 'low' ? 'mediump' : 'highp' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, basePixelRatio));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = false;
+renderer.shadowMap.enabled = qualityTier !== 'low';
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -32,8 +34,12 @@ const skyLight = new THREE.HemisphereLight(0xe4f5ff, 0x4d4638, 2.1);
 scene.add(skyLight);
 const sun = new THREE.DirectionalLight(0xfff0d5, 3.2);
 sun.position.set(-35, 70, 25);
-sun.castShadow = false;
-sun.shadow.mapSize.set(1024, 1024);
+sun.castShadow = qualityTier !== 'low';
+sun.shadow.mapSize.set(qualityTier === 'high' ? 1024 : 512, qualityTier === 'high' ? 1024 : 512);
+sun.shadow.camera.left = -105; sun.shadow.camera.right = 105;
+sun.shadow.camera.top = 105; sun.shadow.camera.bottom = -105;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 190;
+sun.shadow.bias = -0.00025;
 scene.add(sun);
 
 const mat = (color: string, roughness = 0.9) => new THREE.MeshStandardMaterial({ color, roughness });
@@ -170,7 +176,8 @@ for (let x = -78; x <= 78; x += 26) {
     const w = 13 + random() * 7;
     const d = 13 + random() * 7;
     const h = 8 + random() * 28;
-    buildingColliders.push({ x, z, halfW: w / 2 + 1.2, halfD: d / 2 + 1.2, height: h });
+    // Keep collision bounds close to visible walls; the previous extra 1.2m created invisible barriers.
+    buildingColliders.push({ x, z, halfW: w / 2 + 0.15, halfD: d / 2 + 0.15, height: h });
     const wall = box(w, h, d, palette[Math.floor(random() * palette.length)], x, 0.14, z);
     const wallMaterial = wall.material as THREE.MeshStandardMaterial;
     wallMaterial.map = wallTexture;
@@ -391,7 +398,7 @@ function addShopFront(x: number, z: number, w: number, d: number, h: number, ind
 }
 let shopIndex = 0;
 for (const building of buildingColliders) {
-  addShopFront(building.x, building.z, building.halfW * 2 - 2.4, building.halfD * 2 - 2.4, building.height, shopIndex++);
+  addShopFront(building.x, building.z, building.halfW * 2 - 0.3, building.halfD * 2 - 0.3, building.height, shopIndex++);
 }
 
 // Concrete utility poles and bundled overhead cables, a familiar Dhaka streetscape.
@@ -1196,7 +1203,7 @@ function animate(timestamp = 0) {
   if (!qualitySampleStart) qualitySampleStart = timestamp;
   if (timestamp - qualitySampleStart >= 1800) {
     const measuredFps = qualitySampleFrames * 1000 / (timestamp - qualitySampleStart);
-    const minRatio = isMobileDevice ? 0.38 : 0.45;
+    const minRatio = isMobileDevice ? 0.5 : 0.56;
     const maxRatio = Math.min(devicePixelRatio, basePixelRatio);
     if (measuredFps < targetFps * 0.78) {
       currentPixelRatio = Math.max(minRatio, currentPixelRatio - 0.08);
@@ -1285,11 +1292,10 @@ function animate(timestamp = 0) {
         const nx = player.position.x + (moveX / Math.max(1, Math.hypot(moveX, moveZ))) * 5.2 * length * dt;
         const nz = player.position.z + (moveZ / Math.max(1, Math.hypot(moveX, moveZ))) * 5.2 * length * dt;
         const canWalkTo = (x: number, z: number) => {
-          if (Math.abs(x) > 103 || Math.abs(z) > 103 || hitsBuilding(x, z, 0.35)) return false;
-          if (pedestrians.some(walker => Math.hypot(x - walker.mesh.position.x, z - walker.mesh.position.z) < 0.9)) return false;
-          // Keep a safe gap from the parked car and moving traffic.
-          if (Math.hypot(x - car.position.x, z - car.position.z) < 1.85) return false;
-          return !traffic.some(actor => Math.hypot(x - actor.x, z - actor.z) < actor.radius + 0.65);
+          if (Math.abs(x) > 103 || Math.abs(z) > 103 || hitsBuilding(x, z, 0.28)) return false;
+          // Pedestrians are soft obstacles, not invisible hard walls around the player.
+          if (Math.hypot(x - car.position.x, z - car.position.z) < 1.55) return false;
+          return !traffic.some(actor => Math.hypot(x - actor.x, z - actor.z) < actor.radius + 0.42);
         };
         // Resolve axes independently so walking can slide along walls or NPCs
         // instead of stopping completely during diagonal movement.
@@ -1320,7 +1326,8 @@ function animate(timestamp = 0) {
       // travel direction opposite to its nose direction.
       steer = THREE.MathUtils.lerp(steer, steerInput, 1 - Math.exp(-7 * dt));
       const speedFactor = THREE.MathUtils.clamp(Math.abs(velocity) / 7, 0, 1);
-      car.rotation.y += steer * Math.sign(velocity) * speedFactor * 1.45 * dt;
+      // Correct steering polarity: A/left rotates the car toward the left side of the view.
+      car.rotation.y -= steer * Math.sign(velocity) * speedFactor * 1.45 * dt;
 
       // Sweep movement in short steps to reduce tunnelling through traffic and
       // buildings. Resolve X/Z separately so a blocked turn can slide along an
@@ -1332,10 +1339,9 @@ function animate(timestamp = 0) {
       const stepZ = travelZ / steps;
       let collided = false;
       const canDriveTo = (x: number, z: number) => {
-        if (Math.abs(x) > 105 || Math.abs(z) > 105 || hitsBuilding(x, z, 1.35)) return false;
-        if (traffic.some(actor => Math.hypot(x - actor.x, z - actor.z) < actor.radius + 1.25)) return false;
-        // Keep vehicles from passing through pedestrians on the footpath edge.
-        return !pedestrians.some(person => Math.hypot(x - person.mesh.position.x, z - person.mesh.position.z) < 1.65);
+        if (Math.abs(x) > 105 || Math.abs(z) > 105 || hitsBuilding(x, z, 0.95)) return false;
+        if (traffic.some(actor => Math.hypot(x - actor.x, z - actor.z) < actor.radius + 0.95)) return false;
+        // Pedestrians no longer behave like invisible concrete barriers to the car.
       };
       for (let step = 0; step < steps; step++) {
         const candidateX = car.position.x + stepX;
