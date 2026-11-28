@@ -57,6 +57,15 @@ for (let i = -100; i <= 100; i += 12) {
   box(5, 0.025, 0.22, '#e8e4d7', i, 0.15, 0);
 }
 
+// Continuous raised footpaths along the local roads, with visible curb edges.
+// Pedestrian routes stay on these strips instead of drifting into traffic lanes.
+for (const side of [-1, 1]) {
+  box(2.5, 0.10, 220, '#b8b6a9', side * 10.6, 0.13, 0);
+  box(220, 0.10, 2.5, '#b8b6a9', 0, 0.13, side * 10.6);
+  box(0.16, 0.16, 220, '#d5d0c2', side * 9.25, 0.13, 0);
+  box(220, 0.16, 0.16, '#d5d0c2', 0, 0.13, side * 9.25);
+}
+
 // Zebra crossings at the four approaches to the central Dhaka junction.
 for (const sign of [-1, 1]) {
   for (let stripe = -6; stripe <= 6; stripe += 2) {
