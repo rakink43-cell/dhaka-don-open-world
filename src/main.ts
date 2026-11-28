@@ -255,11 +255,11 @@ function setSignal(bulbs: THREE.Mesh[], active: number) {
 }
 
 // Low-poly Dhaka pedestrians on the footpaths (kept outside the vehicle lanes).
-type Pedestrian = { mesh: THREE.Group; limbs: THREE.Group[]; axis: 'z' | 'x'; fixed: number; progress: number; speed: number; phase: number };
+type Pedestrian = { mesh: THREE.Group; limbs: THREE.Group[]; axis: 'z' | 'x'; fixed: number; progress: number; speed: number; phase: number; crossing: boolean };
 const pedestrians: Pedestrian[] = [];
 const shirtColors = ['#d94f42', '#e0b23d', '#327b9b', '#6d8b4d', '#a65c91', '#e8e1ce', '#df7b35'];
 const trouserColors = ['#263c4b', '#3e4548', '#55473b', '#29302f'];
-function makePedestrian(axis: 'z' | 'x', fixed: number, progress: number, index: number) {
+function makePedestrian(axis: 'z' | 'x', fixed: number, progress: number, index: number, crossing = false) {
   const person = new THREE.Group();
   const shirt = mat(shirtColors[index % shirtColors.length], 0.9);
   const trousers = mat(trouserColors[index % trouserColors.length], 0.95);
@@ -284,10 +284,15 @@ function makePedestrian(axis: 'z' | 'x', fixed: number, progress: number, index:
   person.position.set(axis === 'z' ? fixed : progress, 0.12, axis === 'z' ? progress : fixed);
   person.rotation.y = axis === 'z' ? 0 : Math.PI / 2;
   scene.add(person);
-  pedestrians.push({ mesh: person, limbs, axis, fixed, progress, speed: 0.65 + (index % 4) * 0.13, phase: index * 0.8 });
+  pedestrians.push({ mesh: person, limbs, axis, fixed, progress, speed: (crossing ? 1.05 : 0.65 + (index % 4) * 0.13) * (index % 2 ? -1 : 1), phase: index * 0.8, crossing });
 }
 for (let i = 0; i < 12; i++) makePedestrian('z', i % 2 ? 10.6 : -10.6, -92 + i * 16.5, i);
 for (let i = 0; i < 8; i++) makePedestrian('x', i % 2 ? 10.6 : -10.6, -78 + i * 22, i + 12);
+// A few NPCs use the marked zebra crossings when their crossing signal is safe.
+makePedestrian('x', 13.6, -6.8, 24, true);
+makePedestrian('x', 13.6, 6.8, 25, true);
+makePedestrian('z', -13.6, -6.8, 26, true);
+makePedestrian('z', -13.6, 6.8, 27, true);
 
 // On-foot player avatar: toggle E to leave/enter the car.
 const player = new THREE.Group();
@@ -530,8 +535,8 @@ function animate() {
     const walkTime = clock.elapsedTime;
     for (const person of pedestrians) {
       const samePathAhead = pedestrians.some(other => {
-        if (other === person || other.axis !== person.axis || Math.abs(other.fixed - person.fixed) > 0.1) return false;
-        const gap = (other.progress - person.progress + 204) % 204;
+        if (other === person || other.axis !== person.axis || other.crossing !== person.crossing || Math.abs(other.fixed - person.fixed) > 0.1) return false;
+        const gap = person.crossing ? other.progress - person.progress : (other.progress - person.progress + 204) % 204;
         return gap > 0.05 && gap < 2.0;
       });
       const activeX = onFoot ? player.position.x : car.position.x;
@@ -540,12 +545,21 @@ function animate() {
         (person.axis === 'z' ? person.fixed : person.progress) - activeX,
         (person.axis === 'z' ? person.progress : person.fixed) - activeZ
       ) < 2.6;
-      // Slow down for another pedestrian and pause briefly near the player/car.
-      if (!samePathAhead && !nearPlayerOrCar) person.progress += person.speed * dt;
-      if (person.progress > 102) person.progress = -102;
+      // Crossing NPCs wait for the corresponding traffic phase and yield to nearby vehicles.
+      const crossingSignalSafe = !person.crossing || (person.axis === 'x' ? verticalState === 0 : horizontalState === 0);
+      const nextX = person.axis === 'z' ? person.fixed : person.progress + person.speed * dt;
+      const nextZ = person.axis === 'z' ? person.progress + person.speed * dt : person.fixed;
+      const vehicleAtCrossing = person.crossing && traffic.some(actor => Math.hypot(nextX - actor.x, nextZ - actor.z) < actor.radius + 1.0);
+      const crossingBlocked = person.crossing && (!crossingSignalSafe || vehicleAtCrossing);
+      // Slow down for another pedestrian and pause near the player, car, or traffic.
+      if (!samePathAhead && !nearPlayerOrCar && !crossingBlocked) person.progress += person.speed * dt;
+      if (person.crossing) {
+        if (person.progress > 7.2) person.progress = -7.2;
+        if (person.progress < -7.2) person.progress = 7.2;
+      } else if (person.progress > 102) person.progress = -102;
       if (person.axis === 'z') person.mesh.position.set(person.fixed, 0.12, person.progress);
       else person.mesh.position.set(person.progress, 0.12, person.fixed);
-      const gait = (!samePathAhead && !nearPlayerOrCar) ? Math.sin(walkTime * 5 + person.phase) * 0.38 : 0;
+      const gait = (!samePathAhead && !nearPlayerOrCar && !crossingBlocked) ? Math.sin(walkTime * 5 + person.phase) * 0.38 : 0;
       person.limbs[0].rotation.x = gait;
       person.limbs[1].rotation.x = -gait;
       person.limbs[2].rotation.x = -gait;
