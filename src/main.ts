@@ -1180,7 +1180,7 @@ function animate(timestamp = 0) {
   }
   requestAnimationFrame(animate);
   if (lastFrameTimestamp && timestamp - lastFrameTimestamp < FRAME_INTERVAL) return;
-  const dt = lastFrameTimestamp ? Math.min((timestamp - lastFrameTimestamp) / 1000, 0.04) : 1 / 30;
+  const dt = Math.min(clock.getDelta(), 0.04);
   lastFrameTimestamp = timestamp;
   updateWorldLighting(dt);
   if (started) {
