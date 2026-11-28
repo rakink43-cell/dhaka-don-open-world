@@ -36,6 +36,30 @@
           <button class="action-button exit-button" data-action="toggle" aria-label="Exit or enter vehicle">EXIT</button>
         </div>
       </div>
+      <aside class="desktop-player-hud" aria-label="Player information">
+        <div class="money-panel">
+          <div class="hud-panel-kicker">WALLET</div>
+          <strong id="cash-value">৳ 2,450</strong>
+          <div class="bank-row"><span>BANK</span><b id="bank-value">৳ 18,500</b></div>
+        </div>
+        <div class="player-panel">
+          <div class="player-rank"><span class="rank-dot"></span><span>LOCAL DRIVER</span><b>LVL 01</b></div>
+          <div class="stat-line"><span>HEALTH</span><div class="stat-track"><i class="health-fill"></i></div><b>100</b></div>
+          <div class="stat-line"><span>STAMINA</span><div class="stat-track"><i class="stamina-fill"></i></div><b>100</b></div>
+        </div>
+      </aside>
+      <aside class="minimap-panel" aria-label="City minimap">
+        <div class="minimap-heading"><span>DHANMONDI</span><b>MAP</b></div>
+        <canvas id="minimap" width="220" height="220" aria-label="Live city map"></canvas>
+        <div class="minimap-footer"><span><i class="map-player-dot"></i> YOU</span><span id="map-coordinates">0.0 / 0.0</span></div>
+      </aside>
+      <div class="rotate-overlay" id="rotate-overlay" role="status" aria-live="polite">
+        <div class="rotate-icon"><span></span></div>
+        <p class="rotate-kicker">DHAKA-DON OPEN WORLD</p>
+        <h2>ROTATE YOUR PHONE</h2>
+        <p>Turn your device sideways to enter the city.</p>
+        <div class="rotate-hint">LANDSCAPE MODE REQUIRED</div>
+      </div>
       <div class="build-tag">ALPHA · CITY BLOCKOUT</div>
     </div>
     <script type="module" src="./src/main.ts"></script>
