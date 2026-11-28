@@ -108,6 +108,134 @@ for (let x = -78; x <= 78; x += 26) {
   }
 }
 
+
+// Dhaka street frontage: weathered shopfronts, Bengali signboards and balconies.
+const shopNames = [
+  { title: 'মুদি দোকান', sub: 'চাল • ডাল • তেল', color: '#176b50' },
+  { title: 'চায়ের দোকান', sub: 'গরম চা • বিস্কুট', color: '#8a4b25' },
+  { title: 'টং ঘর', sub: 'চা • পরোটা • ডিম', color: '#a33d2f' },
+  { title: 'মা ফ্যাশন সেলুন', sub: 'চুল কাটিং • শেভ', color: '#245d83' },
+  { title: 'ফার্মেসি', sub: 'ঔষধ ও সেবা', color: '#23734d' },
+  { title: 'মোবাইল সার্ভিসিং', sub: 'রিচার্জ • এক্সেসরিজ', color: '#6d4a91' },
+  { title: 'হোটেল নূর', sub: 'ভাত • মাছ • ভর্তা', color: '#9a612c' },
+  { title: 'কাপড় ঘর', sub: 'থ্রি-পিস • শাড়ি', color: '#8b3e5a' }
+];
+function makeShopSign(title: string, subtitle: string, color: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 768; canvas.height = 240;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#202522'; ctx.fillRect(0, 0, 768, 240);
+    ctx.fillStyle = color; ctx.fillRect(10, 10, 748, 220);
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(10, 172, 748, 58);
+    ctx.strokeStyle = '#e6c77c'; ctx.lineWidth = 7; ctx.strokeRect(14, 14, 740, 212);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff4d9'; ctx.font = 'bold 76px sans-serif'; ctx.fillText(title, 384, 91);
+    ctx.fillStyle = '#ffe4a0'; ctx.font = 'bold 34px sans-serif'; ctx.fillText(subtitle, 384, 193);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+  return new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
+}
+function addShopFront(x: number, z: number, w: number, d: number, h: number, index: number) {
+  const alongZ = Math.abs(z) < Math.abs(x);
+  const face = new THREE.Group();
+  const signData = shopNames[index % shopNames.length];
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w * 0.78, 7.2), 1.65), makeShopSign(signData.title, signData.sub, signData.color));
+  sign.position.set(0, 2.65, 0.06);
+  face.add(sign);
+  const shutter = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.72, 6.6), 1.95, 0.12), mat('#77766e', 0.82));
+  shutter.position.set(0, 1.02, 0);
+  face.add(shutter);
+  for (let win = -1; win <= 1; win++) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.25, 0.12), mat('#d7d0bd', 0.75));
+    frame.position.set(win * 1.35, Math.min(h - 2.4, 5.2), 0);
+    face.add(frame);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.05, 0.035), new THREE.MeshStandardMaterial({ color: '#6f9295', roughness: 0.28, metalness: 0.18 }));
+    glass.position.set(win * 1.35, Math.min(h - 2.4, 5.2), 0.075);
+    face.add(glass);
+  }
+  const awning = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.82, 7.6), 0.18, 1.05), mat(index % 2 ? '#b94e3d' : '#3d7774', 0.72));
+  awning.position.set(0, 3.55, 0.55);
+  face.add(awning);
+  face.position.set(x, 0.14, z);
+  if (alongZ) {
+    face.position.z += Math.sign(z) * (d / 2 + 0.16);
+    face.rotation.y = z > 0 ? Math.PI : 0;
+  } else {
+    face.position.x += Math.sign(x) * (w / 2 + 0.16);
+    face.rotation.y = x > 0 ? -Math.PI / 2 : Math.PI / 2;
+  }
+  face.traverse(o => { if (o instanceof THREE.Mesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(face);
+}
+let shopIndex = 0;
+for (let x = -78; x <= 78; x += 26) {
+  for (let z = -78; z <= 78; z += 26) {
+    if (Math.abs(x) < 18 || Math.abs(z) < 18) continue;
+    const w = 13 + ((Math.abs(x * 7 + z * 3) % 7) / 7) * 7;
+    const d = 13 + ((Math.abs(z * 5 + x * 2) % 7) / 7) * 7;
+    addShopFront(x, z, w, d, 16, shopIndex++);
+  }
+}
+
+// Concrete utility poles and bundled overhead cables, a familiar Dhaka streetscape.
+const utilityPoleMat = mat('#77766e', 0.88);
+const cableMat = new THREE.MeshStandardMaterial({ color: '#171b1c', roughness: 0.92 });
+const utilityPolePoints: THREE.Vector3[] = [];
+for (let i = -88; i <= 88; i += 22) {
+  for (const side of [-1, 1]) {
+    for (const alongZ of [true, false]) {
+      const x = alongZ ? side * 13.35 : i;
+      const z = alongZ ? i : side * 13.35;
+      const pole = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 8.4, 8), utilityPoleMat);
+      shaft.position.y = 4.2; shaft.castShadow = true; pole.add(shaft);
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.16, 0.18), utilityPoleMat);
+      cross.position.set(0, 7.25, 0); pole.add(cross);
+      for (let pin = -1; pin <= 1; pin++) {
+        const insulator = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.28, 7), mat('#c6c0aa', 0.55));
+        insulator.position.set(pin * 0.62, 7.48, 0); pole.add(insulator);
+      }
+      pole.position.set(x, 0.12, z); scene.add(pole);
+      utilityPolePoints.push(new THREE.Vector3(x, 7.6, z));
+    }
+  }
+}
+for (const side of [-1, 1]) {
+  for (const offset of [-0.62, 0, 0.62]) {
+    const points: THREE.Vector3[] = [];
+    for (let i = -88; i <= 88; i += 22) points.push(new THREE.Vector3(side * 13.35 + offset, 7.55 - (Math.abs(i) % 44 === 0 ? 0.18 : 0), i));
+    const curve = new THREE.CatmullRomCurve3(points);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 100, 0.027, 5, false), cableMat));
+    const crossPoints: THREE.Vector3[] = [];
+    for (let i = -88; i <= 88; i += 22) crossPoints.push(new THREE.Vector3(i, 7.5 - (Math.abs(i) % 44 === 0 ? 0.16 : 0), side * 13.35 + offset));
+    const crossCurve = new THREE.CatmullRomCurve3(crossPoints);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(crossCurve, 100, 0.027, 5, false), cableMat));
+  }
+}
+
+// Small, scattered roadside litter: paper, cartons and tied waste bags near drains.
+const litterMat = [mat('#d5cbb5', 0.98), mat('#a88a62', 0.98), mat('#53635c', 0.96), mat('#e0d8c7', 0.98)];
+for (let i = 0; i < 34; i++) {
+  const axis = i % 2 === 0;
+  const t = -94 + ((i * 37) % 188);
+  const side = i % 4 < 2 ? -1 : 1;
+  const x = axis ? side * (9.1 + (i % 3) * 0.42) : t;
+  const z = axis ? t : side * (9.1 + (i % 3) * 0.42);
+  const debris = new THREE.Group();
+  const bag = new THREE.Mesh(new THREE.SphereGeometry(0.22 + (i % 3) * 0.045, 7, 6), litterMat[i % litterMat.length]);
+  bag.scale.set(1.15, 0.7, 0.9); bag.position.y = 0.22; debris.add(bag);
+  const paper = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.025, 0.24), litterMat[(i + 1) % litterMat.length]);
+  paper.position.set(0.38, 0.08, 0.16); paper.rotation.y = i * 0.7; debris.add(paper);
+  if (i % 3 === 0) {
+    const carton = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.3), mat('#a77a4c', 0.98));
+    carton.position.set(-0.28, 0.14, -0.18); debris.add(carton);
+  }
+  debris.position.set(x, 0.16, z); debris.rotation.y = i * 0.91; scene.add(debris);
+}
+
 // Roadside trees as simple instanced geometry.
 const trunkGeo = new THREE.CylinderGeometry(0.28, 0.42, 3.2, 6);
 const crownGeo = new THREE.IcosahedronGeometry(2.2, 1);
@@ -205,6 +333,28 @@ for (const x of [-1.08, 1.08]) for (const z of [-1.35, 1.35]) {
   wheel.position.set(x, 0.48, z);
   car.add(wheel);
 }
+// Add real-car cues to the player vehicle: glass reflections, grille, lamps and trim.
+const playerCarMetal = mat('#252a2b', 0.48);
+const playerLamp = new THREE.MeshStandardMaterial({ color: '#fff0c2', emissive: '#ffe0a0', emissiveIntensity: 0.8, roughness: 0.25 });
+for (const side of [-1, 1]) {
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.2, 0.08), playerLamp);
+  head.position.set(side * 0.68, 0.9, 2.12); car.add(head);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.08), new THREE.MeshStandardMaterial({ color: '#a62d28', emissive: '#68110f', emissiveIntensity: 0.4 }));
+  tail.position.set(side * 0.72, 0.88, -2.12); car.add(tail);
+  const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.13, 0.3), playerCarMetal);
+  mirror.position.set(side * 0.93, 1.42, 0.55); car.add(mirror);
+}
+const grille = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.24, 0.08), playerCarMetal);
+grille.position.set(0, 0.72, 2.13); car.add(grille);
+const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.16, 0.14), playerCarMetal);
+frontBumper.position.set(0, 0.48, 2.13); car.add(frontBumper);
+const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.16, 0.14), playerCarMetal);
+rearBumper.position.set(0, 0.48, -2.13); car.add(rearBumper);
+for (const x of [-1.08, 1.08]) for (const z of [-1.35, 1.35]) {
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 12), mat('#9ba4a4', 0.42));
+  hub.rotation.z = Math.PI / 2; hub.position.set(x * 1.015, 0.48, z); car.add(hub);
+}
+
 car.position.set(0, 0.1, 5);
 scene.add(car);
 
@@ -306,6 +456,37 @@ function makeTraffic(kind: TrafficKind, x: number, z: number, yaw: number, speed
       part(g, 0.2, 0.08, 0.12, trafficMaterials.black, side * 1.05, 1.8, 0.92);
     }
   }
+  // Vehicle finish details: bumpers, lamps, mirrors, registration plates and wheel hubs.
+  const frontLampMat = new THREE.MeshStandardMaterial({ color: '#fff1c4', emissive: '#f4d99a', emissiveIntensity: 0.65, roughness: 0.3 });
+  const rearLampMat = new THREE.MeshStandardMaterial({ color: '#a92d27', emissive: '#7d1714', emissiveIntensity: 0.35, roughness: 0.35 });
+  const width = kind === 'bus' ? 2.45 : kind === 'rickshaw' ? 1.0 : kind === 'cng' ? 1.45 : 1.95;
+  const length = kind === 'bus' ? 6.3 : kind === 'rickshaw' ? 1.7 : kind === 'cng' ? 2.0 : 4.25;
+  for (const side of [-1, 1]) {
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.07), frontLampMat);
+    head.position.set(side * width * 0.36, kind === 'rickshaw' ? 1.18 : 1.08, length * 0.5 + 0.045); g.add(head);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.07), rearLampMat);
+    tail.position.set(side * width * 0.38, 1.0, -length * 0.5 - 0.045); g.add(tail);
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.24), trafficMaterials.black);
+    mirror.position.set(side * (width * 0.53), 1.85, length * 0.24); g.add(mirror);
+  }
+  const bumper = new THREE.Mesh(new THREE.BoxGeometry(width * 0.86, 0.16, 0.14), trafficMaterials.metal);
+  bumper.position.set(0, 0.48, length * 0.5 + 0.08); g.add(bumper);
+  const plateCanvas = document.createElement('canvas'); plateCanvas.width = 256; plateCanvas.height = 80;
+  const plateCtx = plateCanvas.getContext('2d');
+  if (plateCtx) {
+    plateCtx.fillStyle = '#f1eee2'; plateCtx.fillRect(0, 0, 256, 80);
+    plateCtx.fillStyle = '#17252b'; plateCtx.font = 'bold 38px sans-serif'; plateCtx.textAlign = 'center';
+    plateCtx.fillText(kind === 'bus' ? 'ঢাকা মেট্রো' : kind === 'cng' ? 'ঢাকা' : 'বাংলাদেশ', 128, 52);
+  }
+  const plateTexture = new THREE.CanvasTexture(plateCanvas); plateTexture.colorSpace = THREE.SRGBColorSpace;
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(width * 0.62, 1.55), 0.34), new THREE.MeshBasicMaterial({ map: plateTexture }));
+  plate.position.set(0, 0.82, length * 0.5 + 0.13); g.add(plate);
+  // Hub caps make the low-poly tyres read as rubber wheels rather than toy cylinders.
+  g.traverse(object => {
+    if (object instanceof THREE.Mesh && object.geometry instanceof THREE.CylinderGeometry) {
+      object.geometry.computeVertexNormals();
+    }
+  });
   g.position.set(x, 0.1, z); g.rotation.y = yaw; scene.add(g);
   const radius = kind === 'bus' ? 3.5 : kind === 'microbus' ? 2.4 : kind === 'cng' ? 1.45 : 1.2;
   traffic.push({ mesh: g, x, z, yaw, speed, radius, kind });
