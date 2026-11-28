@@ -57,6 +57,14 @@ for (let i = -100; i <= 100; i += 12) {
   box(5, 0.025, 0.22, '#e8e4d7', i, 0.15, 0);
 }
 
+// Zebra crossings at the four approaches to the central Dhaka junction.
+for (const sign of [-1, 1]) {
+  for (let stripe = -6; stripe <= 6; stripe += 2) {
+    box(1.05, 0.035, 0.42, '#f0eee5', stripe, 0.17, sign * 13.6);
+    box(0.42, 0.035, 1.05, '#f0eee5', sign * 13.6, 0.17, stripe);
+  }
+}
+
 // Low-poly Dhaka-inspired building blocks with colorful shop-level accents.
 const buildingColliders: { x: number; z: number; halfW: number; halfD: number }[] = [];
 function hitsBuilding(x: number, z: number, padding = 0) {
