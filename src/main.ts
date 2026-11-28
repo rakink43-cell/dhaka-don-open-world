@@ -335,6 +335,10 @@ const joystick = document.querySelector<HTMLElement>('#move-joystick');
 const joystickThumb = document.querySelector<HTMLElement>('#joystick-thumb');
 const cameraTouchZone = document.querySelector<HTMLElement>('#camera-touch-zone');
 const vehicleToggleButton = document.querySelector<HTMLButtonElement>('[data-action="toggle"]');
+const minimapCanvas = document.querySelector<HTMLCanvasElement>('#minimap');
+const minimapContext = minimapCanvas?.getContext('2d') ?? null;
+const mapCoordinates = document.querySelector<HTMLElement>('#map-coordinates');
+let minimapFrame = 0;
 let joystickPointer: number | null = null;
 let cameraPointer: number | null = null;
 let cameraLastX = 0;
@@ -400,6 +404,56 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach(button => {
 });
 
 startButton.addEventListener('click', () => { started = true; introCard.classList.add('hidden'); });
+
+function drawMinimap() {
+  if (!minimapContext || !minimapCanvas) return;
+  const ctx = minimapContext;
+  const size = minimapCanvas.width;
+  const center = size / 2;
+  const scale = 0.91;
+  const mapX = (x: number) => center + x * scale;
+  const mapY = (z: number) => center + z * scale;
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = '#52605a';
+  ctx.fillRect(0, 0, size, size);
+  // City blocks and building footprints.
+  ctx.fillStyle = '#778078';
+  for (const building of buildingColliders) {
+    ctx.fillRect(mapX(building.x - building.halfW), mapY(building.z - building.halfD),
+      building.halfW * 2 * scale, building.halfD * 2 * scale);
+  }
+  // Main cross roads, sidewalks and the central junction.
+  ctx.fillStyle = '#303a3d';
+  ctx.fillRect(mapX(-9), 0, 18 * scale, size);
+  ctx.fillRect(0, mapY(-9), size, 18 * scale);
+  ctx.fillStyle = '#b8b4a3';
+  ctx.fillRect(mapX(-11.9), 0, 2.4 * scale, size);
+  ctx.fillRect(mapX(9.5), 0, 2.4 * scale, size);
+  ctx.fillRect(0, mapY(-11.9), size, 2.4 * scale);
+  ctx.fillRect(0, mapY(9.5), size, 2.4 * scale);
+  // Subtle grid lines give the compact map a readable street-map texture.
+  ctx.strokeStyle = '#ffffff18'; ctx.lineWidth = 1;
+  for (let p = -90; p <= 90; p += 26) {
+    ctx.beginPath(); ctx.moveTo(mapX(p), 0); ctx.lineTo(mapX(p), size); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, mapY(p)); ctx.lineTo(size, mapY(p)); ctx.stroke();
+  }
+  // Ambient vehicles and pedestrians.
+  for (const actor of traffic) {
+    ctx.fillStyle = actor.kind === 'cng' ? '#56d49a' : actor.kind === 'rickshaw' ? '#e4bd55' : '#76b9e8';
+    ctx.fillRect(mapX(actor.x) - 2, mapY(actor.z) - 2, 4, 4);
+  }
+  ctx.fillStyle = '#e8d5bd';
+  for (const person of pedestrians) ctx.fillRect(mapX(person.mesh.position.x) - 1, mapY(person.mesh.position.z) - 1, 2, 2);
+  const focus = onFoot ? player.position : car.position;
+  const angle = onFoot ? playerHeading : car.rotation.y;
+  const px = mapX(focus.x), py = mapY(focus.z);
+  ctx.save();
+  ctx.translate(px, py); ctx.rotate(-angle);
+  ctx.fillStyle = '#f5d36e'; ctx.strokeStyle = '#18232a'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(5.5, 6); ctx.lineTo(0, 3.5); ctx.lineTo(-5.5, 6); ctx.closePath();
+  ctx.fill(); ctx.stroke(); ctx.restore();
+  if (mapCoordinates) mapCoordinates.textContent = `${focus.x.toFixed(1)} / ${focus.z.toFixed(1)}`;
+}
 
 const desiredCamera = new THREE.Vector3();
 const clock = new THREE.Clock();
@@ -686,6 +740,7 @@ function animate() {
   );
   camera.position.lerp(desiredCamera, 1 - Math.exp(-5 * dt));
   camera.lookAt(focus.x, focus.y + (onFoot ? 1.25 : 1) - cameraPitch * 2.2, focus.z);
+  if (++minimapFrame % 6 === 0) drawMinimap();
   renderer.render(scene, camera);
 }
 animate();
