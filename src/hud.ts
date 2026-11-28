@@ -66,8 +66,22 @@ function notifyObjective(message: string, heading = 'OBJECTIVE UPDATE') {
   toastTimer = window.setTimeout(() => missionToast.classList.remove('visible'), 4200);
 }
 
-startButton?.addEventListener('click', () => {
-  notifyObjective('Explore Dhanmondi and get familiar with the city', 'MISSION STARTED');
+let walletBalance = 2450;
+const cashValue = document.querySelector<HTMLElement>('#cash-value');
+const formatMoney = (amount: number) => `৳ ${Math.round(amount).toLocaleString('en-IN')}`;
+if (cashValue) cashValue.textContent = formatMoney(walletBalance);
+
+window.addEventListener('dd:mission-start', (event) => {
+  const detail = (event as CustomEvent<{ title?: string; reward?: number }>).detail;
+  notifyObjective(`${detail?.title ?? 'Reach the checkpoint'} · Reward ${formatMoney(detail?.reward ?? 0)}`, 'MISSION STARTED');
+});
+
+window.addEventListener('dd:mission-complete', (event) => {
+  const detail = (event as CustomEvent<{ title?: string; reward?: number }>).detail;
+  const reward = Math.max(0, Number(detail?.reward) || 0);
+  walletBalance += reward;
+  if (cashValue) cashValue.textContent = formatMoney(walletBalance);
+  notifyObjective(`${detail?.title ?? 'Checkpoint reached'} · ${formatMoney(reward)} added to wallet`, 'MISSION COMPLETE');
 });
 
 function updateHud(now: number) {
