@@ -93,6 +93,30 @@ function hitsBuilding(x: number, z: number, padding = 0) {
   return buildingColliders.some(o => Math.abs(x - o.x) < o.halfW + padding && Math.abs(z - o.z) < o.halfD + padding);
 }
 const palette = ['#c8b49b', '#d8c9ad', '#b7c1b8', '#d0b6a5', '#9faeb2', '#d8d1bf'];
+// Subtle plaster grain and rain streaks give concrete walls a lived-in city finish.
+const wallCanvas = document.createElement('canvas'); wallCanvas.width = 256; wallCanvas.height = 256;
+const wallCtx = wallCanvas.getContext('2d');
+if (wallCtx) {
+  wallCtx.fillStyle = '#d8d2c4'; wallCtx.fillRect(0, 0, 256, 256);
+  let wallSeed = 9127;
+  for (let i = 0; i < 3600; i++) {
+    wallSeed = (wallSeed * 16807) % 2147483647;
+    const px = wallSeed % 256;
+    wallSeed = (wallSeed * 16807) % 2147483647;
+    const py = wallSeed % 256;
+    const alpha = 0.035 + (wallSeed % 40) / 1000;
+    wallCtx.fillStyle = wallSeed % 3 ? `rgba(70,65,55,${alpha})` : `rgba(255,255,245,${alpha})`;
+    wallCtx.fillRect(px, py, 1 + (wallSeed % 2), 2 + (wallSeed % 7));
+  }
+  for (let x = 24; x < 256; x += 61) {
+    wallCtx.fillStyle = 'rgba(80,75,65,0.045)';
+    wallCtx.fillRect(x, 0, 2, 256);
+  }
+}
+const wallTexture = new THREE.CanvasTexture(wallCanvas);
+wallTexture.colorSpace = THREE.SRGBColorSpace;
+wallTexture.wrapS = wallTexture.wrapT = THREE.RepeatWrapping;
+wallTexture.repeat.set(2, 3);
 let seed = 17;
 const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 for (let x = -78; x <= 78; x += 26) {
@@ -102,7 +126,56 @@ for (let x = -78; x <= 78; x += 26) {
     const d = 13 + random() * 7;
     const h = 8 + random() * 28;
     buildingColliders.push({ x, z, halfW: w / 2 + 1.2, halfD: d / 2 + 1.2, height: h });
-    box(w, h, d, palette[Math.floor(random() * palette.length)], x, 0.14, z);
+    const wall = box(w, h, d, palette[Math.floor(random() * palette.length)], x, 0.14, z);
+    const wallMaterial = wall.material as THREE.MeshStandardMaterial;
+    wallMaterial.map = wallTexture;
+    wallMaterial.roughness = 0.96;
+    wallMaterial.needsUpdate = true;
+
+    // Recessed-looking window bays, concrete ledges and narrow balcony rails.
+    const windowMat = new THREE.MeshStandardMaterial({ color: '#526d72', roughness: 0.32, metalness: 0.12 });
+    const frameMat = mat('#c8c3b6', 0.92);
+    const railMat = mat('#454b4a', 0.72);
+    const floors = Math.max(1, Math.floor((h - 2.8) / 3.15));
+    const frontZ = z + d / 2 + 0.08;
+    for (let floor = 0; floor < floors; floor++) {
+      const y = 2.5 + floor * 3.05;
+      for (let col = -1; col <= 1; col++) {
+        const wx = x + col * Math.min(2.65, w * 0.27);
+        const window = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.42, 0.12), windowMat);
+        window.position.set(wx, y, frontZ); window.castShadow = true; scene.add(window);
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.13, 0.34), frameMat);
+        sill.position.set(wx, y - 0.78, frontZ + 0.12); scene.add(sill);
+        if (col !== 0 && floor % 2 === 0 && random() > 0.35) {
+          const balcony = new THREE.Group();
+          const slab = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.14, 0.82), frameMat);
+          slab.position.set(0, 0, 0.28); balcony.add(slab);
+          const topRail = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.07, 0.07), railMat);
+          topRail.position.set(0, 0.72, 0.62); balcony.add(topRail);
+          for (let bar = -4; bar <= 4; bar++) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.72, 0.045), railMat);
+            post.position.set(bar * 0.21, 0.36, 0.62); balcony.add(post);
+          }
+          balcony.position.set(wx, y - 0.72, frontZ + 0.12);
+          scene.add(balcony);
+        }
+      }
+    }
+    // A few wall-mounted AC units and rooftop water tanks, common on Dhaka buildings.
+    if (random() > 0.32) {
+      const ac = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.48, 0.48), mat('#e5e1d7', 0.72));
+      ac.position.set(x - w * 0.28, Math.min(h - 1.2, 5.2), frontZ + 0.3); scene.add(ac);
+      const grille = new THREE.Mesh(new THREE.CircleGeometry(0.15, 12), mat('#747c7b', 0.8));
+      grille.position.set(x - w * 0.28, Math.min(h - 1.2, 5.2), frontZ + 0.55); scene.add(grille);
+    }
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.55, 12), mat('#456b78', 0.75));
+    tank.position.set(x + w * 0.22, h + 1.0, z - d * 0.18); tank.castShadow = true; scene.add(tank);
+    const tankTop = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.12, 12), mat('#344f5a', 0.72));
+    tankTop.position.set(tank.position.x, h + 1.82, tank.position.z); scene.add(tankTop);
+    if (random() > 0.5) {
+      const dish = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#aeb5b1', 0.48));
+      dish.scale.y = 0.34; dish.position.set(x - w * 0.28, h + 0.7, z + d * 0.22); scene.add(dish);
+    }
     if (random() > 0.45) box(w * 0.35, 2.1, d * 0.3, '#8c9695', x - 1, h + 0.14, z);
     if (Math.abs(z) < 44) box(w * 0.72, 1.2, 0.35, '#2d6b70', x, 1.2, z + Math.sign(z) * d * 0.52);
   }
