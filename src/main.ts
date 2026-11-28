@@ -327,24 +327,67 @@ const keys = new Set<string>();
 let started = false;
 let velocity = 0;
 let steer = 0;
+let moveInputX = 0;
+let moveInputY = 0;
+let cameraOrbit = 0;
+let cameraPitch = 0.18;
+const joystick = document.querySelector<HTMLElement>('#move-joystick');
+const joystickThumb = document.querySelector<HTMLElement>('#joystick-thumb');
+const cameraTouchZone = document.querySelector<HTMLElement>('#camera-touch-zone');
+let joystickPointer: number | null = null;
+let cameraPointer: number | null = null;
+let cameraLastX = 0;
+let cameraLastY = 0;
+const updateJoystick = (event: PointerEvent) => {
+  if (!joystick) return;
+  const rect = joystick.getBoundingClientRect();
+  const radius = rect.width * 0.34;
+  const dx = event.clientX - (rect.left + rect.width / 2);
+  const dy = event.clientY - (rect.top + rect.height / 2);
+  const distance = Math.hypot(dx, dy);
+  const scale = distance > radius ? radius / distance : 1;
+  moveInputX = THREE.MathUtils.clamp(dx * scale / radius, -1, 1);
+  moveInputY = THREE.MathUtils.clamp(-dy * scale / radius, -1, 1);
+  if (joystickThumb) joystickThumb.style.transform = `translate(${moveInputX * radius}px, ${-moveInputY * radius}px)`;
+};
+const resetJoystick = () => {
+  joystickPointer = null; moveInputX = 0; moveInputY = 0;
+  if (joystickThumb) joystickThumb.style.transform = 'translate(0, 0)';
+};
+joystick?.addEventListener('pointerdown', event => {
+  event.preventDefault(); joystickPointer = event.pointerId;
+  joystick.setPointerCapture(event.pointerId); updateJoystick(event);
+});
+joystick?.addEventListener('pointermove', event => {
+  if (event.pointerId === joystickPointer) { event.preventDefault(); updateJoystick(event); }
+});
+joystick?.addEventListener('pointerup', event => { if (event.pointerId === joystickPointer) resetJoystick(); });
+joystick?.addEventListener('pointercancel', resetJoystick);
+cameraTouchZone?.addEventListener('pointerdown', event => {
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  event.preventDefault(); cameraPointer = event.pointerId; cameraLastX = event.clientX; cameraLastY = event.clientY;
+  cameraTouchZone.setPointerCapture(event.pointerId);
+});
+cameraTouchZone?.addEventListener('pointermove', event => {
+  if (event.pointerId !== cameraPointer) return;
+  event.preventDefault();
+  const dx = event.clientX - cameraLastX; const dy = event.clientY - cameraLastY;
+  cameraLastX = event.clientX; cameraLastY = event.clientY;
+  cameraOrbit -= dx * 0.006;
+  cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * 0.0035, -0.12, 0.62);
+});
+const releaseCamera = (event: PointerEvent) => { if (event.pointerId === cameraPointer) cameraPointer = null; };
+cameraTouchZone?.addEventListener('pointerup', releaseCamera);
+cameraTouchZone?.addEventListener('pointercancel', releaseCamera);
 addEventListener('keydown', (e) => { keys.add(e.code); keys.add(e.key.toLowerCase()); if (e.code === 'KeyE' && !e.repeat) toggleQueued = true; if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', (e) => { keys.delete(e.code); keys.delete(e.key.toLowerCase()); });
-// Release all held controls when the tab loses focus or the mobile browser
-// interrupts a touch gesture; prevents unwanted continued movement.
-const releaseControls = () => keys.clear();
+const releaseControls = () => { keys.clear(); resetJoystick(); cameraPointer = null; };
 addEventListener('blur', releaseControls);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseControls(); });
 document.querySelector<HTMLButtonElement>('[data-action="toggle"]')?.addEventListener('click', (e) => { e.preventDefault(); toggleQueued = true; });
 document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach(button => {
   const key = button.dataset.key!;
-  const down = (e: Event) => {
-    e.preventDefault();
-    keys.add(key);
-    const pointer = e as PointerEvent;
-    if (pointer.pointerId !== undefined && button.setPointerCapture) {
-      try { button.setPointerCapture(pointer.pointerId); } catch { /* pointer may already be released */ }
-    }
-  };
+  const down = (e: Event) => { e.preventDefault(); keys.add(key); };
   const up = (e: Event) => { e.preventDefault(); keys.delete(key); };
   button.addEventListener('pointerdown', down);
   button.addEventListener('pointerup', up);
@@ -361,10 +404,12 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
   if (started) {
-    const forward = keys.has('KeyW') || keys.has('w') || keys.has('ArrowUp');
-    const reverse = keys.has('KeyS') || keys.has('s') || keys.has('ArrowDown');
-    const left = keys.has('KeyA') || keys.has('a') || keys.has('ArrowLeft');
-    const right = keys.has('KeyD') || keys.has('d') || keys.has('ArrowRight');
+    const forwardAxis = Math.max(moveInputY, keys.has('KeyW') || keys.has('w') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('s') || keys.has('ArrowDown') ? 1 : 0);
+    const steerAxis = moveInputX + ((keys.has('KeyA') || keys.has('a') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('d') || keys.has('ArrowRight') ? 1 : 0));
+    const forward = forwardAxis > 0.12;
+    const reverse = forwardAxis < -0.12;
+    const left = steerAxis > 0.12;
+    const right = steerAxis < -0.12;
     const brake = keys.has('Space');
     if (toggleQueued) {
       toggleQueued = false;
@@ -396,12 +441,14 @@ function animate() {
       }
     }
     if (onFoot) {
-      const moveX = (right ? 1 : 0) - (left ? 1 : 0);
-      const moveZ = (forward ? 1 : 0) - (reverse ? 1 : 0);
-      const length = Math.hypot(moveX, moveZ);
-      if (length > 0) {
-        const nx = player.position.x + (moveX / length) * 5.2 * dt;
-        const nz = player.position.z + (moveZ / length) * 5.2 * dt;
+      const localX = THREE.MathUtils.clamp(steerAxis, -1, 1);
+      const localY = THREE.MathUtils.clamp(forwardAxis, -1, 1);
+      const length = Math.min(1, Math.hypot(localX, localY));
+      const moveX = localX * Math.cos(cameraOrbit) + localY * Math.sin(cameraOrbit);
+      const moveZ = localY * Math.cos(cameraOrbit) - localX * Math.sin(cameraOrbit);
+      if (length > 0.06) {
+        const nx = player.position.x + (moveX / Math.max(1, Math.hypot(moveX, moveZ))) * 5.2 * length * dt;
+        const nz = player.position.z + (moveZ / Math.max(1, Math.hypot(moveX, moveZ))) * 5.2 * length * dt;
         const canWalkTo = (x: number, z: number) => {
           if (Math.abs(x) > 103 || Math.abs(z) > 103 || hitsBuilding(x, z, 0.35)) return false;
           if (pedestrians.some(walker => Math.hypot(x - walker.mesh.position.x, z - walker.mesh.position.z) < 0.9)) return false;
@@ -433,7 +480,7 @@ function animate() {
       else if (reverse) velocity = Math.max(velocity - 12 * dt, -7);
       else velocity *= Math.pow(0.965, dt * 60);
       if (brake) velocity *= Math.pow(0.82, dt * 60);
-      const steerInput = (left ? 1 : 0) - (right ? 1 : 0);
+      const steerInput = THREE.MathUtils.clamp(steerAxis, -1, 1);
       // Smooth steering response; reverse movement naturally turns the car's
       // travel direction opposite to its nose direction.
       steer = THREE.MathUtils.lerp(steer, steerInput, 1 - Math.exp(-7 * dt));
@@ -617,11 +664,16 @@ function animate() {
   }
   const focus = onFoot ? player.position : car.position;
   const heading = onFoot ? playerHeading : car.rotation.y;
+  const cameraHeading = heading + cameraOrbit;
   const followDistance = onFoot ? 6.2 : 10;
   const followHeight = onFoot ? 3.5 : 5.2;
-  desiredCamera.set(focus.x - Math.sin(heading) * followDistance, focus.y + followHeight, focus.z - Math.cos(heading) * followDistance);
-  camera.position.lerp(desiredCamera, 1 - Math.exp(-4 * dt));
-  camera.lookAt(focus.x, focus.y + (onFoot ? 1.25 : 1), focus.z);
+  desiredCamera.set(
+    focus.x - Math.sin(cameraHeading) * followDistance,
+    focus.y + followHeight * (1 + cameraPitch),
+    focus.z - Math.cos(cameraHeading) * followDistance
+  );
+  camera.position.lerp(desiredCamera, 1 - Math.exp(-5 * dt));
+  camera.lookAt(focus.x, focus.y + (onFoot ? 1.25 : 1) - cameraPitch * 2.2, focus.z);
   renderer.render(scene, camera);
 }
 animate();
