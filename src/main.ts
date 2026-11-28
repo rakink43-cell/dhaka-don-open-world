@@ -468,7 +468,24 @@ function animate() {
       for (const other of traffic) {
         if (other === actor) continue;
         const otherVertical = Math.abs(other.yaw) < 0.01 || Math.abs(Math.abs(other.yaw) - Math.PI) < 0.01;
-        if (verticalRoad === otherVertical && Math.hypot(nx - other.x, nz - other.z) < actor.radius + other.radius + 1.1) {
+        const sameAxis = verticalRoad === otherVertical;
+        const sameDirection = Math.sign(Math.cos(actor.yaw)) === Math.sign(Math.cos(other.yaw)) && verticalRoad
+          || Math.sign(Math.sin(actor.yaw)) === Math.sign(Math.sin(other.yaw)) && !verticalRoad;
+        if (sameAxis && sameDirection) {
+          const gap = movingVertical
+            ? direction * (other.z - actor.z)
+            : direction * (other.x - actor.x);
+          // Keep a small moving queue gap to avoid tailgating and abrupt overlaps.
+          if (gap > 0 && gap < actor.radius + other.radius + 1.6) {
+            trafficBlocked = true; break;
+          }
+        } else if (sameAxis && Math.hypot(nx - other.x, nz - other.z) < actor.radius + other.radius + 0.9) {
+          trafficBlocked = true; break;
+        }
+        // Do not enter the junction while perpendicular traffic is occupying
+        // the crossing area; the active signal gives one axis priority.
+        if (!sameAxis && Math.abs(nx) < 11.5 && Math.abs(nz) < 11.5
+          && Math.abs(other.x) < 11.5 && Math.abs(other.z) < 11.5) {
           trafficBlocked = true; break;
         }
       }
