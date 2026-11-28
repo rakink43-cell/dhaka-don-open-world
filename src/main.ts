@@ -127,33 +127,66 @@ for (let i = -90; i <= 90; i += 18) {
   }
 }
 
-// Warm street lamps along the main footpaths switch on gradually after dusk.
+// Dense warm street lighting on both sides of both main roads.
+// Every lamp is visible; alternating lamps carry real point lights to keep
+// the mobile renderer performant while maintaining overlapping pools of light.
 const streetLampLights: THREE.PointLight[] = [];
 const streetLampBulbs: THREE.Mesh[] = [];
-const lampPostMaterial = mat('#333a3b', 0.65);
+const lampPostMaterial = mat('#333a3b', 0.62);
 const lampGlowMaterial = new THREE.MeshStandardMaterial({
-  color: '#ffe0a1', emissive: '#ffbd62', emissiveIntensity: 0, roughness: 0.35
+  color: '#fff0c2', emissive: '#ffc66b', emissiveIntensity: 0, roughness: 0.28
 });
-for (let i = -72; i <= 72; i += 36) {
+const lampPositions: { x: number; z: number; side: number; alongZ: boolean }[] = [];
+for (let i = -90; i <= 90; i += 18) {
   for (const side of [-1, 1]) {
-    const x = side * 12.4;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 5.8, 7), lampPostMaterial);
-    pole.position.set(x, 2.9, i);
-    pole.castShadow = true;
-    scene.add(pole);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.09, 0.09), lampPostMaterial);
-    arm.position.set(x - side * 0.48, 5.65, i);
-    scene.add(arm);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 6), lampGlowMaterial.clone());
-    bulb.position.set(x - side * 0.9, 5.58, i);
-    scene.add(bulb);
-    streetLampBulbs.push(bulb);
-    const glow = new THREE.PointLight(0xffc878, 0, 17, 2);
+    lampPositions.push({ x: side * 12.4, z: i, side, alongZ: true });
+    lampPositions.push({ x: i, z: side * 12.4, side, alongZ: false });
+  }
+}
+lampPositions.forEach((position, index) => {
+  const { x, z, side, alongZ } = position;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.12, 6.2, 7), lampPostMaterial);
+  pole.position.set(x, 3.1, z);
+  pole.castShadow = true;
+  scene.add(pole);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.1, 0.1), lampPostMaterial);
+  arm.position.set(x + (alongZ ? -side * 0.52 : 0), 6.05, z + (alongZ ? 0 : -side * 0.52));
+  scene.add(arm);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), lampGlowMaterial.clone());
+  bulb.position.set(x + (alongZ ? -side * 1.02 : 0), 5.98, z + (alongZ ? 0 : -side * 1.02));
+  scene.add(bulb);
+  streetLampBulbs.push(bulb);
+  // One real light for every second lamp; the visible fixtures remain dense.
+  if (index % 2 === 0) {
+    const glow = new THREE.PointLight(0xffd08a, 0, 27, 1.65);
     glow.position.copy(bulb.position);
+    glow.castShadow = false;
     scene.add(glow);
     streetLampLights.push(glow);
   }
-}
+});
+
+// A visible moon is parented to the camera so it remains in the sky while
+// the player explores the whole map. A soft halo reinforces the moonlit look.
+const moonGroup = new THREE.Group();
+const moonDisc = new THREE.Mesh(
+  new THREE.SphereGeometry(4.8, 24, 18),
+  new THREE.MeshBasicMaterial({ color: '#fff0c8', fog: false })
+);
+moonDisc.position.set(-42, 34, -118);
+moonGroup.add(moonDisc);
+const moonHalo = new THREE.Mesh(
+  new THREE.SphereGeometry(7.4, 20, 14),
+  new THREE.MeshBasicMaterial({ color: '#c7d9ff', transparent: true, opacity: 0.13, depthWrite: false, fog: false })
+);
+moonHalo.position.copy(moonDisc.position);
+moonGroup.add(moonHalo);
+camera.add(moonGroup);
+scene.add(camera);
+const moonLight = new THREE.DirectionalLight(0xc8d9ff, 0.72);
+moonLight.position.set(-35, 65, -25);
+moonLight.castShadow = false;
+scene.add(moonLight);
 
 const car = new THREE.Group();
 const carBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.72, 4.2), mat('#b94135', 0.45));
@@ -551,7 +584,7 @@ const desiredCamera = new THREE.Vector3();
 const clock = new THREE.Clock();
 const worldSkyDay = new THREE.Color('#9bbcc9');
 const worldSkySunset = new THREE.Color('#d18b68');
-const worldSkyNight = new THREE.Color('#101a2a');
+const worldSkyNight = new THREE.Color('#26364b');
 const worldFogColor = new THREE.Color();
 const worldSkyColor = new THREE.Color();
 const worldSunColor = new THREE.Color();
@@ -583,10 +616,12 @@ function updateWorldLighting(dt: number) {
   fog.color.copy(worldFogColor);
   fog.near = 65 + daylight * 25;
   fog.far = 230 + daylight * 100;
-  skyLight.intensity = 0.42 + daylight * 1.72;
-  skyLight.color.copy(worldDayHemisphere).lerp(worldNightHemisphere, night * 0.72);
-  skyLight.groundColor.copy(worldDayGround).lerp(worldNightGround, night * 0.85);
-  sun.intensity = 0.12 + daylight * 3.08;
+  // Keep the night scene readable and warmly illuminated, not pitch black.
+  skyLight.intensity = 1.05 + daylight * 1.25;
+  skyLight.color.copy(worldDayHemisphere).lerp(worldNightHemisphere, night * 0.52);
+  skyLight.groundColor.copy(worldDayGround).lerp(worldNightGround, night * 0.58);
+  moonLight.intensity = 0.72 + night * 0.42;
+  sun.intensity = 0.28 + daylight * 2.92;
   worldSunColor.set('#fff0d5').lerp(worldSunsetColor, sunset * 0.82).lerp(worldMoonlightColor, night * 0.62);
   sun.color.copy(worldSunColor);
   const sunAngle = (hour - 6) / 12 * Math.PI;
@@ -595,14 +630,14 @@ function updateWorldLighting(dt: number) {
   const targetHeadlights = headlightsManualOverride ?? (night > 0.48);
   headlightsOn = targetHeadlights;
   headlightSpots.forEach(light => {
-    light.intensity = THREE.MathUtils.lerp(light.intensity, targetHeadlights ? 3.2 : 0, 1 - Math.exp(-3.5 * dt));
+    light.intensity = THREE.MathUtils.lerp(light.intensity, targetHeadlights ? 4.0 : 0, 1 - Math.exp(-3.5 * dt));
   });
   streetLampLights.forEach(light => {
-    light.intensity = THREE.MathUtils.lerp(light.intensity, night > 0.38 ? 1.7 : 0, 1 - Math.exp(-2.4 * dt));
+    light.intensity = THREE.MathUtils.lerp(light.intensity, night > 0.32 ? 3.0 : 0, 1 - Math.exp(-2.0 * dt));
   });
   streetLampBulbs.forEach(bulb => {
     const material = bulb.material as THREE.MeshStandardMaterial;
-    material.emissiveIntensity = THREE.MathUtils.lerp(material.emissiveIntensity, night > 0.38 ? 1.8 : 0, 1 - Math.exp(-2.4 * dt));
+    material.emissiveIntensity = THREE.MathUtils.lerp(material.emissiveIntensity, night > 0.32 ? 2.8 : 0, 1 - Math.exp(-2.0 * dt));
   });
   if (lightsButton) {
     lightsButton.textContent = headlightsManualOverride === null ? 'AUTO LIGHTS' : headlightsOn ? 'LIGHTS ON' : 'LIGHTS OFF';
