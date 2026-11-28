@@ -282,7 +282,8 @@ function makePedestrian(axis: 'z' | 'x', fixed: number, progress: number, index:
     shoe.position.set(0, -0.62, 0.04); leg.add(shoe); person.add(leg); limbs.push(leg);
   }
   person.position.set(axis === 'z' ? fixed : progress, 0.12, axis === 'z' ? progress : fixed);
-  person.rotation.y = axis === 'z' ? 0 : Math.PI / 2;
+  // Three.js characters face local -Z, so rotate toward the positive route direction.
+  person.rotation.y = axis === 'z' ? Math.PI : -Math.PI / 2;
   scene.add(person);
   pedestrians.push({ mesh: person, limbs, axis, fixed, progress, speed: crossing ? 1.05 * (index % 2 ? -1 : 1) : 0.65 + (index % 4) * 0.13, phase: index * 0.8, crossing, curbPause: 0, curbHold: false, motionFactor: 1 });
 }
@@ -603,8 +604,8 @@ function animate() {
       // reverse at the opposite curb; sidewalk walkers keep their route facing.
       if (person.crossing) {
         const facing = person.axis === 'z'
-          ? (person.speed >= 0 ? 0 : Math.PI)
-          : (person.speed >= 0 ? Math.PI / 2 : -Math.PI / 2);
+          ? (person.speed >= 0 ? Math.PI : 0)
+          : (person.speed >= 0 ? -Math.PI / 2 : Math.PI / 2);
         person.mesh.rotation.y = facing;
       }
       const gait = Math.sin(walkTime * 5 + person.phase) * 0.38 * person.motionFactor;
