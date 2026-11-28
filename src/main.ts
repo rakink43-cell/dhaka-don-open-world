@@ -444,26 +444,27 @@ function animate() {
     // Ambient traffic creeps along the local roads, then loops within the compact map.
     for (const actor of traffic) {
       const verticalRoad = Math.abs(actor.yaw) < 0.01 || Math.abs(Math.abs(actor.yaw) - Math.PI) < 0.01;
-      let nx = actor.x + (verticalRoad ? 0 : Math.sin(actor.yaw) * actor.speed * dt);
-      let nz = actor.z + (verticalRoad ? Math.cos(actor.yaw) * actor.speed * dt : 0);
-      if (nx > 108) nx = -108; if (nx < -108) nx = 108;
-      if (nz > 108) nz = -108; if (nz < -108) nz = 108;
       let trafficBlocked = false;
       const movingVertical = verticalRoad;
       const direction = movingVertical ? Math.sign(Math.cos(actor.yaw)) : Math.sign(Math.sin(actor.yaw));
       const isRed = movingVertical ? verticalState === 0 : horizontalState === 0;
       const isAmber = movingVertical ? verticalState === 1 : horizontalState === 1;
-      // Stop near the junction line on red; amber traffic approaches more slowly.
-      if (isRed) {
-        const distanceToLine = movingVertical
-          ? direction > 0 ? -12 - actor.z : actor.z - 12
-          : direction > 0 ? -12 - actor.x : actor.x - 12;
-        if (distanceToLine >= -0.2 && distanceToLine < 3.0) trafficBlocked = true;
+      // Signed distance along the vehicle's travel direction to the stop line.
+      // Positive values mean the actor is still approaching the junction.
+      const distanceToLine = movingVertical
+        ? direction > 0 ? -12 - actor.z : actor.z - 12
+        : direction > 0 ? -12 - actor.x : actor.x - 12;
+      let approachSpeed = actor.speed;
+      if (isRed && distanceToLine > 1.4 && distanceToLine < 16) {
+        approachSpeed *= THREE.MathUtils.clamp((distanceToLine - 1.4) / 10, 0, 1);
+      } else if (isRed && distanceToLine <= 1.4 && distanceToLine >= -0.2) {
+        trafficBlocked = true;
       }
-      if (isAmber && Math.abs(actor.x) < 16 && Math.abs(actor.z) < 16) {
-        nx = actor.x + (movingVertical ? 0 : Math.sin(actor.yaw) * actor.speed * 0.45 * dt);
-        nz = actor.z + (movingVertical ? Math.cos(actor.yaw) * actor.speed * 0.45 * dt : 0);
-      }
+      if (isAmber && distanceToLine > 1.4 && distanceToLine < 16) approachSpeed *= 0.45;
+      let nx = actor.x + (movingVertical ? 0 : Math.sin(actor.yaw) * approachSpeed * dt);
+      let nz = actor.z + (movingVertical ? Math.cos(actor.yaw) * approachSpeed * dt : 0);
+      if (nx > 108) nx = -108; if (nx < -108) nx = 108;
+      if (nz > 108) nz = -108; if (nz < -108) nz = 108;
       for (const other of traffic) {
         if (other === actor) continue;
         const otherVertical = Math.abs(other.yaw) < 0.01 || Math.abs(Math.abs(other.yaw) - Math.PI) < 0.01;
