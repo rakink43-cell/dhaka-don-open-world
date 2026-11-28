@@ -388,6 +388,35 @@ const trafficMaterials = {
   red: mat('#c53e32', 0.45), green: mat('#26815d', 0.45), yellow: mat('#e3b84e', 0.5),
   blue: mat('#3479a5', 0.45), cream: mat('#e4d8bd', 0.55), trim: mat('#f2d56b', 0.5)
 };
+ // Fine, weathered paint grain keeps vehicle panels from looking like flat plastic.
+const paintCanvas = document.createElement('canvas'); paintCanvas.width = 256; paintCanvas.height = 256;
+const paintCtx = paintCanvas.getContext('2d');
+if (paintCtx) {
+  paintCtx.fillStyle = '#dedbd2'; paintCtx.fillRect(0, 0, 256, 256);
+  let paintSeed = 71;
+  for (let i = 0; i < 5200; i++) {
+    paintSeed = (paintSeed * 16807) % 2147483647;
+    const px = paintSeed % 256;
+    paintSeed = (paintSeed * 16807) % 2147483647;
+    const py = paintSeed % 256;
+    const shade = 115 + (paintSeed % 120);
+    paintCtx.fillStyle = `rgba(${shade},${shade},${shade},0.16)`;
+    paintCtx.fillRect(px, py, 1 + (paintSeed % 2), 1 + (paintSeed % 3));
+  }
+  paintCtx.fillStyle = 'rgba(70,65,55,0.08)';
+  for (let y = 0; y < 256; y += 32) paintCtx.fillRect(0, y, 256, 1);
+}
+const weatheredPaintMap = new THREE.CanvasTexture(paintCanvas);
+weatheredPaintMap.colorSpace = THREE.SRGBColorSpace;
+weatheredPaintMap.wrapS = weatheredPaintMap.wrapT = THREE.RepeatWrapping;
+weatheredPaintMap.repeat.set(1.5, 1.5);
+for (const material of [trafficMaterials.red, trafficMaterials.green, trafficMaterials.yellow, trafficMaterials.blue, trafficMaterials.cream]) {
+  material.map = weatheredPaintMap;
+  material.roughness = 0.68;
+  material.metalness = 0.12;
+  material.needsUpdate = true;
+}
+carBody.material = trafficMaterials.red;
 function part(parent: THREE.Group, w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
   m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
