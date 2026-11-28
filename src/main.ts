@@ -46,9 +46,49 @@ function box(w: number, h: number, d: number, color: string, x: number, y: numbe
   return mesh;
 }
 
-// Compact road blockout: broad cross roads and sidewalks.
-box(18, 0.12, 220, '#41464a', 0, 0.06, 0);
-box(220, 0.12, 18, '#41464a', 0, 0.06, 0);
+// Compact road blockout with a subtle asphalt aggregate texture.
+const asphaltCanvas = document.createElement('canvas'); asphaltCanvas.width = 256; asphaltCanvas.height = 256;
+const asphaltCtx = asphaltCanvas.getContext('2d');
+if (asphaltCtx) {
+  asphaltCtx.fillStyle = '#41464a'; asphaltCtx.fillRect(0, 0, 256, 256);
+  let asphaltSeed = 4481;
+  for (let i = 0; i < 7800; i++) {
+    asphaltSeed = (asphaltSeed * 16807) % 2147483647;
+    const px = asphaltSeed % 256;
+    asphaltSeed = (asphaltSeed * 16807) % 2147483647;
+    const py = asphaltSeed % 256;
+    const shade = 35 + (asphaltSeed % 70);
+    asphaltCtx.fillStyle = `rgba(${shade},${shade},${shade},0.24)`;
+    asphaltCtx.fillRect(px, py, 1 + (asphaltSeed % 2), 1 + (asphaltSeed % 2));
+  }
+}
+const asphaltTexture = new THREE.CanvasTexture(asphaltCanvas);
+asphaltTexture.wrapS = asphaltTexture.wrapT = THREE.RepeatWrapping;
+asphaltTexture.repeat.set(5, 32);
+const asphaltMaterial = new THREE.MeshStandardMaterial({ color: '#b8b8b4', map: asphaltTexture, roughness: 0.98 });
+const northRoad = new THREE.Mesh(new THREE.BoxGeometry(18, 0.12, 220), asphaltMaterial);
+northRoad.position.set(0, 0.12, 0); northRoad.receiveShadow = true; scene.add(northRoad);
+const eastRoad = new THREE.Mesh(new THREE.BoxGeometry(220, 0.12, 18), asphaltMaterial.clone());
+eastRoad.position.set(0, 0.12, 0); eastRoad.receiveShadow = true; scene.add(eastRoad);
+// Drain grates and manhole covers add small, recognisable roadside details.
+const drainMat = mat('#343b3b', 0.9);
+const coverMat = mat('#626967', 0.82);
+for (let i = -90; i <= 90; i += 30) {
+  for (const side of [-1, 1]) {
+    const grate = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.035, 1.25), drainMat);
+    grate.position.set(side * 9.38, 0.235, i); scene.add(grate);
+    for (let bar = -3; bar <= 3; bar++) {
+      const slot = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.012, 0.035), coverMat);
+      slot.position.set(side * 9.38, 0.258, i + bar * 0.16); scene.add(slot);
+    }
+  }
+}
+for (const [x, z] of [[-6.8, -36], [6.8, 38], [-38, 6.8], [40, -6.8]] as [number, number][]) {
+  const cover = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.045, 18), coverMat);
+  cover.position.set(x, 0.225, z); scene.add(cover);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 6, 18), drainMat);
+  ring.rotation.x = Math.PI / 2; ring.position.set(x, 0.26, z); scene.add(ring);
+}
 box(3, 0.13, 220, '#e5d9b5', 0, 0.13, 0);
 box(220, 0.13, 3, '#e5d9b5', 0, 0.13, 0);
 
