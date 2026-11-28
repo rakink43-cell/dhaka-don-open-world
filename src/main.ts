@@ -14,8 +14,8 @@ const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 50
 camera.position.set(0, 6, 12);
 
 const isMobileDevice = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
-const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: 'high-performance', stencil: false, depth: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileDevice ? 0.85 : 1.15));
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileDevice ? 0.7 : 0.9));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -493,7 +493,7 @@ lampPositions.forEach((position, index) => {
   scene.add(bulb);
   streetLampBulbs.push(bulb);
   // One real light for every second lamp; the visible fixtures remain dense.
-  if (index % 2 === 0) {
+  if (index % 10 === 0) {
     const glow = new THREE.PointLight(0xffd08a, 0, 27, 1.65);
     glow.position.copy(bulb.position);
     glow.castShadow = false;
@@ -998,7 +998,17 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach(button => {
   button.addEventListener('lostpointercapture', up);
 });
 
-startButton.addEventListener('click', () => { started = true; introCard.classList.add('hidden'); if (!isMobileDevice) void renderer.domElement.requestPointerLock(); });
+startButton.addEventListener('click', () => {
+  if (started) return;
+  started = true;
+  introCard.classList.add('hidden');
+  if (!isMobileDevice) void renderer.domElement.requestPointerLock();
+  if (!animationRunning) {
+    animationRunning = true;
+    lastFrameTimestamp = 0;
+    requestAnimationFrame(animate);
+  }
+});
 
 // First playable city mission: reach the marked Dhanmondi road checkpoint.
 const missionTarget = new THREE.Vector3(42, 0.18, 0);
@@ -1160,9 +1170,18 @@ function updateWorldLighting(dt: number) {
     }));
   }
 }
-function animate() {
+let animationRunning = false;
+let lastFrameTimestamp = 0;
+const FRAME_INTERVAL = 1000 / 30;
+function animate(timestamp = 0) {
+  if (!animationRunning || !started || document.hidden) {
+    animationRunning = false;
+    return;
+  }
   requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.04);
+  if (lastFrameTimestamp && timestamp - lastFrameTimestamp < FRAME_INTERVAL) return;
+  const dt = lastFrameTimestamp ? Math.min((timestamp - lastFrameTimestamp) / 1000, 0.04) : 1 / 30;
+  lastFrameTimestamp = timestamp;
   updateWorldLighting(dt);
   if (started) {
     if (missionActive && !missionComplete) {
@@ -1459,11 +1478,19 @@ function animate() {
   if (++minimapFrame % 6 === 0) drawMinimap();
   renderer.render(scene, camera);
 }
-animate();
+renderer.render(scene, camera);
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && started && !animationRunning) {
+    animationRunning = true;
+    lastFrameTimestamp = 0;
+    requestAnimationFrame(animate);
+  }
+});
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileDevice ? 0.85 : 1.15));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, isMobileDevice ? 0.7 : 0.9));
   renderer.setSize(innerWidth, innerHeight);
 });
